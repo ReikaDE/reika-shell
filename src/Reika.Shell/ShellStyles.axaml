@@ -1,0 +1,144 @@
+<!-- SPDX-FileCopyrightText: 2026 ReikaDE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The panel's parts, as the design's rk-panel, rk-launch, rk-task,
+     rk-pager, rk-tray, and rk-clock draw them. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:Reika.UI.Controls"
+        x:Class="Reika.Shell.ShellStyles">
+  <Styles.Resources>
+    <!-- A flat panel button: no edge, square or cut, its own states. -->
+    <ControlTheme x:Key="Reika.Shell.PanelButton" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Ink}" />
+      <Setter Property="FontFamily" Value="{DynamicResource Reika.Font.Ui}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FocusAdorner" Value="{StaticResource Reika.FocusRing.Inside}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <r:ChamferBorder Name="frame" Background="{TemplateBinding Background}"
+                           Chamfer="0" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              TextElement.Foreground="{TemplateBinding Foreground}" />
+          </r:ChamferBorder>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface300}" />
+      </Style>
+      <Style Selector="^.open">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface400}" />
+      </Style>
+
+      <!-- Task buttons: cut corners, a cyan haze on hover, surface-400 when active. -->
+      <Style Selector="^.task /template/ r|ChamferBorder#frame">
+        <Setter Property="Corners" Value="Diagonal" />
+        <Setter Property="Chamfer" Value="{DynamicResource Reika.Radius.ChamferSm}" />
+      </Style>
+      <Style Selector="^.task:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+      </Style>
+      <Style Selector="^.task.active">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface400}" />
+      </Style>
+
+      <!-- The launcher button: 麗 in magenta. -->
+      <Style Selector="^.launch">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Magenta}" />
+      </Style>
+      <Style Selector="^.launch.open">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Ink}" />
+      </Style>
+
+      <!-- Tray items: ink-muted until hovered; cyan with an underline while open. -->
+      <Style Selector="^.tray">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.InkMuted}" />
+      </Style>
+      <Style Selector="^.tray:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Ink}" />
+      </Style>
+      <Style Selector="^.tray.open">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Cyan}" />
+      </Style>
+
+      <!-- A group popup's cards: a line edge, cyan on hover, glowing for the active window. -->
+      <Style Selector="^.card /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Line}" />
+        <Setter Property="EdgeThickness" Value="1" />
+      </Style>
+      <Style Selector="^.card:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface300}" />
+      </Style>
+      <Style Selector="^.card:pointerover /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
+      </Style>
+      <Style Selector="^.card.current /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="Effect" Value="{DynamicResource Reika.Effect.GlowCyan}" />
+      </Style>
+
+      <!-- Calendar days: weekends muted, today outlined in cyan, the chosen day filled cyan. -->
+      <Style Selector="^.day.weekend">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.InkMuted}" />
+      </Style>
+      <Style Selector="^.day.today">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="FontWeight" Value="Medium" />
+      </Style>
+      <Style Selector="^.day.today /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="EdgeThickness" Value="1" />
+      </Style>
+      <Style Selector="^.day.selected">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.OnNeon}" />
+      </Style>
+
+      <!-- Pager desktops. -->
+      <Style Selector="^.desk">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface300}" />
+        <Setter Property="FocusAdorner" Value="{StaticResource Reika.FocusRing.Square}" />
+      </Style>
+      <Style Selector="^.desk:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface400}" />
+      </Style>
+      <Style Selector="^.desk.current">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <Style Selector="TextBlock.clock-time">
+    <Setter Property="FontFamily" Value="{DynamicResource Reika.Font.Mono}" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LetterSpacing" Value="0.72" />
+  </Style>
+  <Style Selector="TextBlock.clock-time.vertical">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="TextAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.clock-date">
+    <Setter Property="FontFamily" Value="{DynamicResource Reika.Font.Mono}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LineHeight" Value="12" />
+    <Setter Property="LetterSpacing" Value="0.6" />
+    <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.InkMuted}" />
+  </Style>
+  <Style Selector="TextBlock.badge">
+    <Setter Property="FontFamily" Value="{DynamicResource Reika.Font.Mono}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LineHeight" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.OnNeon}" />
+    <Setter Property="TextAlignment" Value="Center" />
+  </Style>
+</Styles>

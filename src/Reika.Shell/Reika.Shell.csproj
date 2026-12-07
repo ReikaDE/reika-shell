@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Reika.Shell</RootNamespace>
+    <AssemblyName>reika-shell</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Tomlyn" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.UI/Reika.UI.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Shell.Surfaces/Reika.Shell.Surfaces.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Desktop/Reika.Desktop.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Services/Reika.Services.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Localization/Reika.Localization.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Config/Reika.Config.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The built-in settings, with every setting documented. -->
+    <EmbeddedResource Include="Resources/shell.toml" LogicalName="shell.toml" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Reika.Shell.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,196 @@
+// SPDX-FileCopyrightText: 2026 ReikaDE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using Reika.Config;
+using Tomlyn.Model;
+
+namespace Reika.Shell.Settings;
+
+/// <summary>A panel's edge.</summary>
+public enum PanelEdge
+{
+    /// <summary>The bottom.</summary>
+    Bottom,
+    /// <summary>The top.</summary>
+    Top,
+    /// <summary>The left side.</summary>
+    Left,
+    /// <summary>The right side.</summary>
+    Right,
+}
+
+/// <summary>What the screens other than the primary one get.</summary>
+public enum OtherScreens
+{
+    /// <summary>No panel.</summary>
+    None,
+    /// <summary>A slim panel: that screen's windows and a clock.</summary>
+    Tasks,
+    /// <summary>A full copy of the panel.</summary>
+    Full,
+}
+
+/// <summary>Which windows the primary panel lists.</summary>
+public enum PrimaryTasks
+{
+    /// <summary>Every screen's.</summary>
+    All,
+    /// <summary>The primary screen's.</summary>
+    Screen,
+}
+
+/// <summary>When a program's windows share one button.</summary>
+public enum Grouping
+{
+    /// <summary>Always.</summary>
+    Always,
+    /// <summary>When the buttons no longer fit.</summary>
+    WhenFull,
+    /// <summary>Never.</summary>
+    Never,
+}
+
+/// <summary>A tray item's place.</summary>
+public enum TrayVisibility
+{
+    /// <summary>In the panel while active or asking for attention, otherwise in the overflow popup.</summary>
+    Auto,
+    /// <summary>Always in the panel.</summary>
+    Shown,
+    /// <summary>In the overflow popup, unless it asks for attention.</summary>
+    Hidden,
+    /// <summary>Not shown at all.</summary>
+    Disabled,
+}
+
+/// <summary>The shell's settings (<c>shell.toml</c>), as read.</summary>
+public sealed record ShellSettings
+{
+    /// <summary>The panel's edge.</summary>
+    public PanelEdge Edge { get; init; } = PanelEdge.Bottom;
+
+    /// <summary>The panel's thickness, 32 to 64.</summary>
+    public int Thickness { get; init; } = 44;
+
+    /// <summary>The other screens' panels.</summary>
+    public OtherScreens OtherScreens { get; init; } = OtherScreens.Tasks;
+
+    /// <summary>The primary panel's tasks.</summary>
+    public PrimaryTasks PrimaryTasks { get; init; } = PrimaryTasks.All;
+
+    /// <summary>Grouping.</summary>
+    public Grouping Grouping { get; init; } = Grouping.WhenFull;
+
+    /// <summary>Titles beside icons on horizontal panels.</summary>
+    public bool Labels { get; init; } = true;
+
+    /// <summary>Auto-hide.</summary>
+    public bool AutoHide { get; init; }
+
+    /// <summary>24-hour time.</summary>
+    public bool Clock24 { get; init; } = true;
+
+    /// <summary>The calendar's extra time zones.</summary>
+    public IReadOnlyList<string> WorldClocks { get; init; } = [];
+
+    /// <summary>The icon theme.</summary>
+    public string IconTheme { get; init; } = "breeze";
+
+    /// <summary>Tray items' places by ID; missing ones are <see cref="TrayVisibility.Auto"/>.</summary>
+    public IReadOnlyDictionary<string, TrayVisibility> TrayVisibility { get; init; } = new Dictionary<string, TrayVisibility>();
+
+    /// <summary>Whether the panel is on the left or right.</summary>
+    public bool Vertical => Edge is PanelEdge.Left or PanelEdge.Right;
+
+    /// <summary>An item's place.</summary>
+    public TrayVisibility TrayVisibilityOf(string id)
+        => TrayVisibility.TryGetValue(id, out var v) ? v : Settings.TrayVisibility.Auto;
+
+    /// <summary>What this program understands.</summary>
+    public static ConfigSchema Schema { get; } = new(Defaults(), 1, ["tray.visibility"]);
+
+    /// <summary>The built-in settings file.</summary>
+    public static string Defaults()
+    {
+        using var stream = typeof(ShellSettings).Assembly.GetManifestResourceStream("shell.toml")
+            ?? throw new InvalidOperationException("The built-in shell.toml is missing.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>The files: <c>/usr/share/reika/shell/shell.toml</c>, then the user's.</summary>
+    public static ConfigLayers Layers => ConfigLayers.Standard("shell", "shell.toml");
+
+    /// <summary>
+    /// Reads the settings. Values out of range are reported and replaced by
+    /// the default.
+    /// </summary>
+    /// <exception cref="ConfigException">A file cannot be used.</exception>
+    public static ShellSettings Load(ConfigLayers layers, Action<string>? problem = null)
+    {
+        var s = ConfigLoader.Load(Schema, layers);
+        foreach (var w in s.Warnings)
+            problem?.Invoke(w.ToString());
+        T Choice<T>(string key, T fallback, params (string Name, T Value)[] names)
+        {
+            var text = s.Get<string>(key);
+            foreach (var (name, value) in names)
+            {
+                if (name == text)
+                    return value;
+            }
+            problem?.Invoke($"{key}: \"{text}\" is not one of {string.Join(", ", names.Select(n => $"\"{n.Name}\""))}");
+            return fallback;
+        }
+        var thickness = s.Get<long>("panel.thickness");
+        if (thickness is < 32 or > 64)
+        {
+            problem?.Invoke($"panel.thickness: {thickness} is not from 32 to 64");
+            thickness = 44;
+        }
+        var visibility = new Dictionary<string, TrayVisibility>(StringComparer.Ordinal);
+        if (s.TryGet<TomlTable>("tray.visibility", out var table))
+        {
+            foreach (var (id, value) in table)
+            {
+                TrayVisibility? v = value switch
+                {
+                    "auto" => Settings.TrayVisibility.Auto,
+                    "shown" => Settings.TrayVisibility.Shown,
+                    "hidden" => Settings.TrayVisibility.Hidden,
+                    "disabled" => Settings.TrayVisibility.Disabled,
+                    _ => null,
+                };
+                if (v is { } ok)
+                    visibility[id] = ok;
+                else
+                    problem?.Invoke($"tray.visibility.{id}: \"{value}\" is not \"auto\", \"shown\", \"hidden\", or \"disabled\"");
+            }
+        }
+        return new ShellSettings
+        {
+            Edge = Choice("panel.edge", PanelEdge.Bottom, ("bottom", PanelEdge.Bottom), ("top", PanelEdge.Top), ("left", PanelEdge.Left), ("right", PanelEdge.Right)),
+            Thickness = (int)thickness,
+            OtherScreens = Choice("panel.other-screens", OtherScreens.Tasks, ("none", OtherScreens.None), ("tasks", OtherScreens.Tasks), ("full", OtherScreens.Full)),
+            PrimaryTasks = Choice("panel.primary-tasks", PrimaryTasks.All, ("all", PrimaryTasks.All), ("screen", PrimaryTasks.Screen)),
+            Grouping = Choice("panel.grouping", Grouping.WhenFull, ("always", Grouping.Always), ("when-full", Grouping.WhenFull), ("never", Grouping.Never)),
+            Labels = s.Get<bool>("panel.labels"),
+            AutoHide = s.Get<bool>("panel.auto-hide"),
+            Clock24 = s.Get<bool>("clock.24-hour"),
+            WorldClocks = s.Get<TomlArray>("clock.world-clocks").OfType<string>().ToList(),
+            IconTheme = s.Get<string>("icons.theme"),
+            TrayVisibility = visibility,
+        };
+    }
+
+    /// <inheritdoc />
+    public bool Equals(ShellSettings? other)
+        => other is not null && Edge == other.Edge && Thickness == other.Thickness && OtherScreens == other.OtherScreens
+            && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
+            && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks)
+            && IconTheme == other.IconTheme && TrayVisibility.Count == other.TrayVisibility.Count
+            && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Edge, Thickness, OtherScreens, Grouping, AutoHide);
+}

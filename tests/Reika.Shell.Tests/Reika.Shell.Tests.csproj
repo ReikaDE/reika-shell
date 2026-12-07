@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Reika.Shell.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Tests do not ship. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <ReikaAnalyzers>false</ReikaAnalyzers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Reika.Shell/Reika.Shell.csproj" />
+    <!-- Built first, and started by the panel tests as a program of its own. -->
+    <ProjectReference Include="$(ReikaToolkitDir)/samples/Reika.Gallery/Reika.Gallery.csproj" ReferenceOutputAssembly="false" />
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.UI.Tests/HeadlessCompositor.cs" Link="HeadlessCompositor.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Gallery</_Parameter1>
+      <_Parameter2>$(ReikaToolkitDir)/samples/Reika.Gallery/bin/$(Configuration)/$(TargetFramework)/Reika.Gallery</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Compositor</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../../reika-comp/target/release/reika-comp</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Shell</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../src/Reika.Shell/bin/$(Configuration)/$(TargetFramework)/reika-shell</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Catalogs</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../src/Reika.Shell/i18n</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

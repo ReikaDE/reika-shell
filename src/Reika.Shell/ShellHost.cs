@@ -1,0 +1,211 @@
+// SPDX-FileCopyrightText: 2026 ReikaDE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using Reika.Config;
+using Reika.Desktop;
+using Reika.Shell.Panels;
+using Reika.Shell.Settings;
+using Reika.Shell.Surfaces;
+using Reika.UI.Theme;
+
+namespace Reika.Shell;
+
+/// <summary>
+/// What every panel shares: the settings, the programs and their icons,
+/// the order of the task buttons; and the panels themselves, one for each
+/// screen that should have one.
+/// </summary>
+static class ShellHost
+{
+    static readonly Dictionary<string, PanelWindow> Panels = new(StringComparer.Ordinal);
+    static ConfigWatcher? _watcher;
+
+    /// <summary>The settings as they are now.</summary>
+    public static ShellSettings Settings { get; private set; } = new();
+
+    /// <summary>Raised on the UI thread after the settings changed.</summary>
+    public static event EventHandler? SettingsChanged;
+
+    /// <summary>The installed programs, for names and icons.</summary>
+    public static Applications Apps { get; private set; } = null!;
+
+    /// <summary>Icons of the configured theme, light or dark as the appearance.</summary>
+    public static Icons Icons { get; private set; } = null!;
+
+    /// <summary>Raised after <see cref="Icons"/> was replaced.</summary>
+    public static event EventHandler? IconsChanged;
+
+    /// <summary>The order of the task buttons, shared by every panel.</summary>
+    public static TaskOrder Order { get; } = new();
+
+    /// <summary>Other programs' status items.</summary>
+    public static Tray.ShellTray Tray { get; private set; } = null!;
+
+    /// <summary>
+    /// Saves an item's visibility in the user's settings, and applies it at
+    /// once (the watcher reads the file again a little later).
+    /// </summary>
+    public static void SetTrayVisibility(string id, TrayVisibility visibility)
+    {
+        if (Settings.TrayVisibilityOf(id) == visibility)
+            return;
+        var map = new Dictionary<string, TrayVisibility>(Settings.TrayVisibility, StringComparer.Ordinal) { [id] = visibility };
+        Settings = Settings with { TrayVisibility = map };
+        Log.Write($"settings: tray item {id} {TrayVisibilityFile.Name(visibility)}");
+        try
+        {
+            TrayVisibilityFile.Save(ShellSettings.Layers, id, visibility);
+        }
+        catch (IOException e)
+        {
+            Log.Write($"settings: saving: {e.Message}");
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            Log.Write($"settings: saving: {e.Message}");
+        }
+        SettingsChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>The panels by output name.</summary>
+    public static IReadOnlyDictionary<string, PanelWindow> All => Panels;
+
+    public static async Task StartAsync(string[] args)
+    {
+        Settings = LoadSettings();
+        Tray = Shell.Tray.ShellTray.Start(args);
+        var environment = XdgEnvironment.FromProcess();
+        Apps = Applications.Load(environment);
+        Icons = new Icons(new IconLookup(environment, Settings.IconTheme, Appearance.Current.Dark));
+        Appearance.Changed += (_, _) => ReplaceIcons();
+
+        _watcher = new ConfigWatcher(ShellSettings.Layers);
+        _watcher.Changed += (_, _) => Dispatcher.UIThread.Post(Reload);
+
+        if (!ShellWindow.IsSupported)
+        {
+            Log.Write("shell: the compositor offers no layer shell");
+            Exit(1);
+            return;
+        }
+        ShellWindows.Lost += (_, _) =>
+        {
+            Log.Write("shell: the compositor went away");
+            Exit(0);
+        };
+        await Task.WhenAll(ShellOutputs.WhenKnownAsync(), ShellWindows.WhenKnownAsync());
+        Log.Write($"shell: window list {(ShellWindows.HasWindowList ? "yes" : "no")}, "
+            + $"desktops {(ShellWindows.HasDesktops ? "yes" : "no")}, primary {ShellWindows.PrimaryOutput ?? "(none)"}");
+        Order.Update(ShellWindows.Windows);
+        TaskFocus.Update(ShellWindows.Windows);
+        // Before the task bars: they read both.
+        ShellWindows.WindowsChanged += (_, _) =>
+        {
+            Order.Update(ShellWindows.Windows);
+            TaskFocus.Update(ShellWindows.Windows);
+        };
+        ShellOutputs.Changed += (_, _) => Reconcile();
+        ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
+        Reconcile();
+    }
+
+    static ShellSettings LoadSettings()
+    {
+        try
+        {
+            return ShellSettings.Load(ShellSettings.Layers, p => Log.Write($"settings: {p}"));
+        }
+        catch (ConfigException e)
+        {
+            Log.Write($"settings: {e.Message}");
+            return new ShellSettings();
+        }
+    }
+
+    static void Reload()
+    {
+        var next = LoadSettings();
+        if (next.Equals(Settings))
+            return;
+        var theme = next.IconTheme != Settings.IconTheme;
+        Settings = next;
+        Log.Write("settings: changed");
+        if (theme)
+            ReplaceIcons();
+        SettingsChanged?.Invoke(null, EventArgs.Empty);
+        Reconcile();
+    }
+
+    static void ReplaceIcons()
+    {
+        Icons = new Icons(new IconLookup(Apps.Environment, Settings.IconTheme, Appearance.Current.Dark));
+        IconsChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>The output the full panel is on: the compositor's primary, else the first.</summary>
+    public static string? Primary
+    {
+        get
+        {
+            var outputs = ShellOutputs.Current;
+            if (ShellWindows.PrimaryOutput is { } p && outputs.Any(o => o.Name == p))
+                return p;
+            return outputs.Count > 0 ? outputs[0].Name : null;
+        }
+    }
+
+    /// <summary>Makes, changes, and closes panels so each output has the one it should.</summary>
+    static void Reconcile()
+    {
+        var primary = Primary;
+        var wanted = new Dictionary<string, PanelRole>(StringComparer.Ordinal);
+        foreach (var output in ShellOutputs.Current)
+        {
+            PanelRole? role = output.Name == primary ? PanelRole.Primary : Settings.OtherScreens switch
+            {
+                OtherScreens.Tasks => PanelRole.Tasks,
+                OtherScreens.Full => PanelRole.Full,
+                _ => null,
+            };
+            if (role is { } r)
+                wanted[output.Name] = r;
+        }
+        foreach (var (name, panel) in Panels.ToList())
+        {
+            if (!wanted.TryGetValue(name, out var role) || role != panel.Role
+                || panel.Edge != Settings.Edge || panel.Thickness != Settings.Thickness
+                || panel.AutoHide != Settings.AutoHide)
+            {
+                Panels.Remove(name);
+                panel.Close();
+            }
+        }
+        foreach (var (name, role) in wanted)
+        {
+            if (Panels.ContainsKey(name))
+                continue;
+            var panel = new PanelWindow(name, role);
+            Panels[name] = panel;
+            panel.Closed += (_, _) =>
+            {
+                if (Panels.TryGetValue(name, out var p) && p == panel)
+                {
+                    // Closed by the compositor while it should be there: again.
+                    Panels.Remove(name);
+                    Dispatcher.UIThread.Post(Reconcile);
+                }
+            };
+            panel.Show();
+            Log.Write($"panel {name}: {role.ToString().ToLowerInvariant()}");
+        }
+    }
+
+    static void Exit(int code)
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown(code);
+    }
+}

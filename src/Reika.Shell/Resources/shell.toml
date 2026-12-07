@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 ReikaDE contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Reika shell settings: the built-in defaults.
+#
+# Your own settings go in ~/.config/reika/shell/shell.toml (or
+# $XDG_CONFIG_HOME/reika/shell/shell.toml). Write only the keys you change;
+# everything else keeps the value here. Changes apply when the file is saved.
+# A file with a mistake is reported in the log with its line and column, and
+# the settings in effect stay as they were.
+#
+# Distributions may override keys in /usr/share/reika/shell/shell.toml. Do
+# not copy this whole file there: an old copy would override newer defaults.
+
+# Settings version this file is written for.
+version = 1
+
+[panel]
+# The panel's edge: "bottom", "top", "left", or "right". The full panel is
+# on the primary screen, which the compositor decides ([[outputs]]
+# primary = true in its settings, otherwise the leftmost screen).
+edge = "bottom"
+# Thickness in pixels, 32 to 64.
+thickness = 44
+# Panels on the other screens: "none", "tasks" (a slim panel with that
+# screen's windows and a clock), or "full" (a full copy).
+other-screens = "tasks"
+# The primary panel's tasks: "all" (windows on every screen) or "screen"
+# (only the primary screen's).
+primary-tasks = "all"
+# Group a program's windows into one button: "always", "when-full" (only
+# when the buttons no longer fit), or "never".
+grouping = "when-full"
+# Window titles beside the icons, on top and bottom panels.
+labels = true
+# Slide the panel off its edge when the pointer leaves it; it comes back
+# when the pointer reaches that edge.
+auto-hide = false
+
+[clock]
+# 24-hour time; false for 12-hour.
+24-hour = true
+# More places in the calendar, as time zone names, for example
+# ["Asia/Tokyo", "Europe/London"].
+world-clocks = []
+
+[icons]
+# The icon theme, a folder in /usr/share/icons. The Night theme looks in
+# its dark variant first (breeze-dark for breeze).
+theme = "breeze"
+
+# The tray's items from other programs, by their ID: "auto" (in the panel
+# while active or asking for attention), "shown", "hidden" (in the overflow
+# popup), or "disabled". The overflow popup's settings write this table.
+[tray.visibility]
