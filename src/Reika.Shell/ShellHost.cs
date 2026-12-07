@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
@@ -23,6 +24,8 @@ static class ShellHost
     static readonly Dictionary<string, PanelWindow> Panels = new(StringComparer.Ordinal);
     static readonly Dictionary<string, Desktop.DesktopWindow> Desktops = new(StringComparer.Ordinal);
     static ConfigWatcher? _watcher;
+    // Kept, or the handlers go with them.
+    static PosixSignalRegistration[] _signals = [];
 
     /// <summary>The settings as they are now.</summary>
     public static ShellSettings Settings { get; private set; } = new();
@@ -164,6 +167,10 @@ static class ShellHost
             Log.Write("shell: the compositor went away");
             Exit(0);
         };
+        // systemd stops the shell with SIGTERM at logout, and a stop is no
+        // failure: the shell ends as it does when the compositor goes,
+        // with status 0, rather than the runtime's 143.
+        _signals = [EndOn(PosixSignal.SIGTERM), EndOn(PosixSignal.SIGINT)];
         await Task.WhenAll(ShellOutputs.WhenKnownAsync(), ShellWindows.WhenKnownAsync());
         Log.Write($"shell: window list {(ShellWindows.HasWindowList ? "yes" : "no")}, "
             + $"desktops {(ShellWindows.HasDesktops ? "yes" : "no")}, primary {ShellWindows.PrimaryOutput ?? "(none)"}");
@@ -309,6 +316,16 @@ static class ShellHost
             desktop.Show();
         }
     }
+
+    static PosixSignalRegistration EndOn(PosixSignal signal) => PosixSignalRegistration.Create(signal, context =>
+    {
+        context.Cancel = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Log.Write($"shell: ending on {context.Signal}");
+            Exit(0);
+        });
+    });
 
     static void Exit(int code)
     {

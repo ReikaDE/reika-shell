@@ -6,10 +6,16 @@ The desktop shell: the panel on any screen edge, with the launcher
 button, the task manager, the desktop pager, the tray, and the clock with
 its calendar; the launcher, which Meta opens on the screen under the
 pointer; and the desktop under the windows, with the wallpaper and, on
-the primary screen, the Desktop folder's icons. It runs as a privileged client of `reika-comp` (the
-`windows` group) and reads its settings from
+the primary screen, the Desktop folder's icons. It runs as a privileged
+client of `reika-comp` (the `windows` group, which the compositor gives
+`/usr/lib/reika-shell/reika-shell`) and reads its settings from
 `~/.config/reika/shell/shell.toml`; `src/Reika.Shell/Resources/shell.toml`
 documents every setting.
+
+In a Reika session, `reika-session` starts it (`reika-shell.service`) and
+starts it again after a crash. It ends with status 0 when the compositor
+goes away, and on SIGTERM. Programs that it starts run in scopes of their
+own, so they stay when the shell ends.
 
 ## Building
 
@@ -25,6 +31,16 @@ just test
 The panel tests run the shell in a headless `reika-comp`: the release
 build in a `reika-comp` checkout beside this one, or `REIKA_COMP`. Without
 one they are skipped.
+
+`just install` publishes the shell with NativeAOT into
+`$DESTDIR$PREFIX/lib/reika-shell` (`PREFIX` is `/usr/local` unless set; the
+compositor's allow list names the `/usr/lib` path). On Arch,
+`packaging/arch/PKGBUILD` builds a package, with the toolkit, the protocols,
+and the Avalonia fork at the revisions that `reika-epoch` pins:
+
+```sh
+REIKA_SRC=~/ReikaDE/reika-shell makepkg -s
+```
 
 See `CONTRIBUTING.md` for the rules every Reika repository follows.
 

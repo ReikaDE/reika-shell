@@ -18,7 +18,8 @@ namespace Reika.Shell;
 /// launcher, and the desktop. <c>--theme ID</c> and
 /// <c>--language TAG</c> override the settings; <c>--tray-bus ADDRESS</c>
 /// hosts the tray of another bus than the session's; <c>--no-tray</c>
-/// hosts none; <c>--no-desktop</c> draws no desktops. It exits with status 0 when the compositor goes away.
+/// hosts none; <c>--no-desktop</c> draws no desktops. It exits with status 0 when the compositor goes away,
+/// and on SIGTERM or SIGINT.
 /// </summary>
 public static class Program
 {

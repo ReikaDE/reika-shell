@@ -35,7 +35,12 @@ aot:
             -p:TreatWarningsAsErrors=true -o "artifacts/aot/$(basename "$project")"
     done
 
-# NativeAOT publish of one application project into $DESTDIR$PREFIX/lib/reika-shell.
-install project:
-    dotnet publish src/{{project}} -c {{configuration}} -nologo -r linux-x64 -p:PublishAot=true \
-        -o "{{destdir}}{{prefix}}/lib/reika-shell"
+# The shell, published with NativeAOT, into $DESTDIR$PREFIX/lib/reika-shell
+# (the path the compositor's allow list names).
+install: aot
+    @just destdir="{{destdir}}" prefix="{{prefix}}" install-built
+
+# What `just aot` built, without building: the program and its native
+# libraries, not its symbols or documentation.
+install-built:
+    install -Dm755 -t "{{destdir}}{{prefix}}/lib/reika-shell" artifacts/aot/Reika.Shell/reika-shell artifacts/aot/Reika.Shell/*.so
