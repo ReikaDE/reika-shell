@@ -21,6 +21,7 @@ namespace Reika.Shell;
 static class ShellHost
 {
     static readonly Dictionary<string, PanelWindow> Panels = new(StringComparer.Ordinal);
+    static readonly Dictionary<string, Desktop.DesktopWindow> Desktops = new(StringComparer.Ordinal);
     static ConfigWatcher? _watcher;
 
     /// <summary>The settings as they are now.</summary>
@@ -34,6 +35,9 @@ static class ShellHost
 
     /// <summary>Icons of the configured theme, light or dark as the appearance.</summary>
     public static Icons Icons { get; private set; } = null!;
+
+    /// <summary>File types, for the desktop's icons.</summary>
+    public static Desktop.Mime Mime { get; private set; } = null!;
 
     /// <summary>Raised after <see cref="Icons"/> was replaced.</summary>
     public static event EventHandler? IconsChanged;
@@ -70,6 +74,69 @@ static class ShellHost
         SettingsChanged?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Saves the launcher's favorites in the user's settings, and applies
+    /// them at once.
+    /// </summary>
+    public static void SetFavorites(IReadOnlyList<string> favorites)
+    {
+        if (Settings.Favorites.SequenceEqual(favorites, StringComparer.Ordinal))
+            return;
+        Settings = Settings with { Favorites = favorites };
+        Log.Write($"settings: favorites {string.Join(", ", favorites)}");
+        try
+        {
+            SettingsFile.Save(ShellSettings.Layers, "launcher", "favorites", SettingsFile.Array(favorites));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"settings: saving: {e.Message}");
+        }
+        SettingsChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    static Launcher.LauncherWindow? _launcher;
+
+    /// <summary>The screen the launcher is open on; null while it is closed.</summary>
+    public static string? LauncherOutput => _launcher?.OutputName;
+
+    /// <summary>Raised when the launcher opens or closes.</summary>
+    public static event EventHandler? LauncherChanged;
+
+    /// <summary>
+    /// Opens the launcher on this screen, or closes it when it is open
+    /// there; open on another screen, it moves.
+    /// </summary>
+    public static void ToggleLauncher(string output)
+    {
+        var wasHere = _launcher?.OutputName == output;
+        CloseLauncher();
+        if (wasHere || ShellOutputs.Current.All(o => o.Name != output))
+            return;
+        var window = new Launcher.LauncherWindow(output);
+        _launcher = window;
+        window.Closed += (_, _) =>
+        {
+            // Closed by the compositor (the screen went away) too.
+            if (_launcher != window)
+                return;
+            _launcher = null;
+            LauncherChanged?.Invoke(null, EventArgs.Empty);
+        };
+        window.Show();
+        LauncherChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Closes the launcher, if it is open.</summary>
+    public static void CloseLauncher()
+    {
+        if (_launcher is not { } window)
+            return;
+        _launcher = null;
+        window.Close();
+        LauncherChanged?.Invoke(null, EventArgs.Empty);
+    }
+
     /// <summary>The panels by output name.</summary>
     public static IReadOnlyDictionary<string, PanelWindow> All => Panels;
 
@@ -79,6 +146,7 @@ static class ShellHost
         Tray = Shell.Tray.ShellTray.Start(args);
         var environment = XdgEnvironment.FromProcess();
         Apps = Applications.Load(environment);
+        Mime = Desktop.Mime.Load(environment.AllDataDirs);
         Icons = new Icons(new IconLookup(environment, Settings.IconTheme, Appearance.Current.Dark));
         Appearance.Changed += (_, _) => ReplaceIcons();
 
@@ -108,6 +176,8 @@ static class ShellHost
             TaskFocus.Update(ShellWindows.Windows);
         };
         ShellOutputs.Changed += (_, _) => Reconcile();
+        // Meta, on the screen under the pointer.
+        ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
         ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
         Reconcile();
     }
@@ -157,10 +227,14 @@ static class ShellHost
         }
     }
 
-    /// <summary>Makes, changes, and closes panels so each output has the one it should.</summary>
+    /// <summary>
+    /// Makes, changes, and closes desktops and panels so each output has
+    /// the ones it should.
+    /// </summary>
     static void Reconcile()
     {
         var primary = Primary;
+        ReconcileDesktops(primary);
         var wanted = new Dictionary<string, PanelRole>(StringComparer.Ordinal);
         foreach (var output in ShellOutputs.Current)
         {
@@ -200,6 +274,39 @@ static class ShellHost
             };
             panel.Show();
             Log.Write($"panel {name}: {role.ToString().ToLowerInvariant()}");
+        }
+    }
+
+    /// <summary>A desktop on every output; the primary one has the icons.</summary>
+    static void ReconcileDesktops(string? primary)
+    {
+        if (Program.Options.Contains("--no-desktop"))
+            return;
+        var outputs = ShellOutputs.Current.Select(o => o.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var (name, desktop) in Desktops.ToList())
+        {
+            if (!outputs.Contains(name) || desktop.Primary != (name == primary)
+                || desktop.HasIcons != (name == primary && Settings.DesktopIcons))
+            {
+                Desktops.Remove(name);
+                desktop.Close();
+            }
+        }
+        foreach (var name in outputs)
+        {
+            if (Desktops.ContainsKey(name))
+                continue;
+            var desktop = new Desktop.DesktopWindow(name, name == primary, name == primary && Settings.DesktopIcons);
+            Desktops[name] = desktop;
+            desktop.Closed += (_, _) =>
+            {
+                if (Desktops.TryGetValue(name, out var d) && d == desktop)
+                {
+                    Desktops.Remove(name);
+                    Dispatcher.UIThread.Post(Reconcile);
+                }
+            };
+            desktop.Show();
         }
     }
 

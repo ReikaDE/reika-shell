@@ -4,14 +4,13 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Reika.Shell.Surfaces;
 using L = Reika.Localization.Localization;
 
 namespace Reika.Shell.Panels;
 
 /// <summary>
-/// The panel's first button: 麗 in magenta. It opens the launcher (part 4);
-/// the compositor's launcher shortcut on this panel's screen does the same.
+/// The panel's first button: 麗 in magenta. It opens the launcher on its
+/// screen, as Meta does there, and shows while it is open.
 /// </summary>
 sealed class LauncherButton : Button
 {
@@ -30,6 +29,11 @@ sealed class LauncherButton : Button
         {
             Text = Mark,
             FontSize = 20,
+            // Room for the whole glyph: it comes from the CJK font, taller
+            // than the line the UI font measures, and the glow draws only
+            // inside the text's box.
+            LineHeight = 30,
+            Padding = new Avalonia.Thickness(4, 0),
             FontWeight = FontWeight.Bold,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -44,8 +48,9 @@ sealed class LauncherButton : Button
         Bind(ToolTip.TipProperty, L.Observe(() => Strings.ShellLauncher));
         Bind(Avalonia.Automation.AutomationProperties.NameProperty, L.Observe(() => Strings.ShellLauncher));
         Click += (_, _) => Toggle();
-        ShellWindows.LauncherRequested += OnRequested;
-        panel.Closed += (_, _) => ShellWindows.LauncherRequested -= OnRequested;
+        ShellHost.LauncherChanged += OnLauncher;
+        panel.Closed += (_, _) => ShellHost.LauncherChanged -= OnLauncher;
+        IsOpen = ShellHost.LauncherOutput == panel.OutputName;
     }
 
     /// <summary>Whether the launcher it opens is shown.</summary>
@@ -62,12 +67,7 @@ sealed class LauncherButton : Button
         }
     }
 
-    void OnRequested(object? sender, string output)
-    {
-        if (output == _panel.OutputName)
-            Toggle();
-    }
+    void OnLauncher(object? sender, EventArgs e) => IsOpen = ShellHost.LauncherOutput == _panel.OutputName;
 
-    // The launcher itself is part 4; until then the button only shows the state.
-    void Toggle() => IsOpen = !IsOpen;
+    void Toggle() => ShellHost.ToggleLauncher(_panel.OutputName);
 }

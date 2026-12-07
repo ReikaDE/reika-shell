@@ -63,3 +63,28 @@ shell-calendar-days = { $days ->
         [-1] −1 日
        *[other] { $days } 日
     }
+
+## The launcher
+
+shell-launcher-name = アプリケーションランチャー
+shell-launcher-browse = 表示
+shell-launcher-favorites = お気に入り
+shell-launcher-all = すべてのアプリ
+shell-launcher-network = ネットワーク
+shell-launcher-media = メディア
+shell-launcher-development = 開発
+shell-launcher-system = システム
+shell-launcher-search = アプリを検索
+shell-launcher-key = Meta
+shell-launcher-results = 検索結果
+shell-launcher-no-matches = 「{ $query }」に一致するものはありません
+shell-launcher-no-favorites = お気に入りはまだありません。プログラムを右クリックして追加します。
+shell-launcher-nothing = ここにはプログラムがありません。
+shell-launcher-morning = おはようございます、{ $name }さん
+shell-launcher-afternoon = こんにちは、{ $name }さん
+shell-launcher-evening = こんばんは、{ $name }さん
+shell-launcher-lock = ロック
+shell-launcher-logout = ログアウト
+shell-launcher-shutdown = シャットダウン
+shell-launcher-add-favorite = お気に入りに追加
+shell-launcher-remove-favorite = お気に入りから削除

@@ -89,3 +89,34 @@ shell-calendar-days = { $days ->
         [-1] −1 day
        *[other] { $days } days
     }
+
+## The launcher
+
+# For screen readers: the launcher as a whole.
+shell-launcher-name = Application launcher
+# Above the categories.
+shell-launcher-browse = Browse
+shell-launcher-favorites = Favorites
+shell-launcher-all = All apps
+shell-launcher-network = Network
+shell-launcher-media = Media
+shell-launcher-development = Development
+shell-launcher-system = System
+shell-launcher-search = Search apps
+# The key that opens the launcher, shown in the search field.
+shell-launcher-key = Meta
+# Above the programs a search found.
+shell-launcher-results = Results
+# $query: what was typed.
+shell-launcher-no-matches = No matches for “{ $query }”
+shell-launcher-no-favorites = No favorites yet. Right-click a program to add it.
+shell-launcher-nothing = No programs here.
+# The greeting by the time of day. $name: the user's first name.
+shell-launcher-morning = Good morning, { $name }
+shell-launcher-afternoon = Good afternoon, { $name }
+shell-launcher-evening = Good evening, { $name }
+shell-launcher-lock = Lock
+shell-launcher-logout = Log out
+shell-launcher-shutdown = Shut down
+shell-launcher-add-favorite = Add to favorites
+shell-launcher-remove-favorite = Remove from favorites

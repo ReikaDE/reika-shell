@@ -1,13 +1,18 @@
 <!-- SPDX-FileCopyrightText: 2026 ReikaDE contributors -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The panel's parts, as the design's rk-panel, rk-launch, rk-task,
-     rk-pager, rk-tray, and rk-clock draw them. -->
+     rk-pager, rk-tray, and rk-clock draw them; and the launcher's
+     rk-cat and rk-app. -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="using:Reika.UI.Controls"
         x:Class="Reika.Shell.ShellStyles">
   <Styles.Resources>
-    <!-- A flat panel button: no edge, square or cut, its own states. -->
+    <!-- A flat panel button: no edge, square or cut, its own states. The
+         content presenter has a clear background, so a press anywhere in
+         the button lands on it: a press that comes with the pointer's
+         first move over the button (a tap, a quick click) would otherwise
+         miss the frame while the hover repaints it. -->
     <ControlTheme x:Key="Reika.Shell.PanelButton" TargetType="Button">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Ink}" />
@@ -22,6 +27,7 @@
           <r:ChamferBorder Name="frame" Background="{TemplateBinding Background}"
                            Chamfer="0" Padding="{TemplateBinding Padding}">
             <ContentPresenter Name="PART_ContentPresenter"
+                              Background="Transparent"
                               Content="{TemplateBinding Content}"
                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -110,6 +116,57 @@
       </Style>
       <Style Selector="^.desk.current">
         <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+      </Style>
+
+      <!-- The launcher's categories (rk-cat): ink-muted, the chosen one cyan
+           on cyan-haze with a cyan line on its left. -->
+      <Style Selector="^.cat">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.InkMuted}" />
+        <Setter Property="Padding" Value="8,7" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+      </Style>
+      <Style Selector="^.cat:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Ink}" />
+      </Style>
+      <Style Selector="^.cat.selected">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+      </Style>
+      <Style Selector="^.cat.selected /template/ r|ChamferBorder#frame">
+        <Setter Property="AccentSide" Value="Left" />
+        <Setter Property="AccentBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="AccentThickness" Value="2" />
+      </Style>
+
+      <!-- The launcher's programs (rk-app): a cyan haze on hover, and on
+           the one Enter starts. -->
+      <Style Selector="^.app">
+        <Setter Property="Padding" Value="4,12" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+      </Style>
+      <Style Selector="^.app:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+      </Style>
+      <Style Selector="^.app.current">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+      </Style>
+      <Style Selector="^.app.current /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
+        <Setter Property="EdgeThickness" Value="1" />
+      </Style>
+
+      <!-- The launcher's power buttons (rk-tray-item): 28 × 28, ink-muted. -->
+      <Style Selector="^.power">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.InkMuted}" />
+      </Style>
+      <Style Selector="^.power:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Ink}" />
       </Style>
     </ControlTheme>
   </Styles.Resources>

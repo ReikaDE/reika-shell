@@ -8,14 +8,17 @@ using Reika.UI;
 using Reika.UI.Theme;
 using L = Reika.Localization.Localization;
 
+// A Wayland shell: Linux only.
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
+
 namespace Reika.Shell;
 
 /// <summary>
-/// Reika's shell: the panel on every screen that should have one, and
-/// (from M4 part 4) the launcher and the desktop. <c>--theme ID</c> and
+/// Reika's shell: the panel on every screen that should have one, the
+/// launcher, and the desktop. <c>--theme ID</c> and
 /// <c>--language TAG</c> override the settings; <c>--tray-bus ADDRESS</c>
 /// hosts the tray of another bus than the session's; <c>--no-tray</c>
-/// hosts none. It exits with status 0 when the compositor goes away.
+/// hosts none; <c>--no-desktop</c> draws no desktops. It exits with status 0 when the compositor goes away.
 /// </summary>
 public static class Program
 {

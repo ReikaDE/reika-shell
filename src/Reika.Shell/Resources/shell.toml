@@ -44,6 +44,19 @@ auto-hide = false
 # ["Asia/Tokyo", "Europe/London"].
 world-clocks = []
 
+[launcher]
+# The Favorites category, as desktop entry IDs in this order. Entries that
+# are not installed are left out. The launcher's menu writes this list.
+favorites = ["Alacritty.desktop", "firefox.desktop", "org.kde.dolphin.desktop"]
+
+[desktop]
+# A picture for every screen's desktop, as a full path; empty for Reika's
+# own skyline.
+wallpaper = ""
+# The files and launchers in the Desktop folder (XDG_DESKTOP_DIR), on the
+# primary screen.
+icons = true
+
 [icons]
 # The icon theme, a folder in /usr/share/icons. The Night theme looks in
 # its dark variant first (breeze-dark for breeze).

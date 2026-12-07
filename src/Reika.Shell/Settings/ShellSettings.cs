@@ -93,6 +93,15 @@ public sealed record ShellSettings
     /// <summary>The calendar's extra time zones.</summary>
     public IReadOnlyList<string> WorldClocks { get; init; } = [];
 
+    /// <summary>The Favorites category, as desktop entry IDs.</summary>
+    public IReadOnlyList<string> Favorites { get; init; } = ["Alacritty.desktop", "firefox.desktop", "org.kde.dolphin.desktop"];
+
+    /// <summary>The wallpaper's path; empty for Reika's own.</summary>
+    public string Wallpaper { get; init; } = "";
+
+    /// <summary>Icons on the primary screen's desktop.</summary>
+    public bool DesktopIcons { get; init; } = true;
+
     /// <summary>The icon theme.</summary>
     public string IconTheme { get; init; } = "breeze";
 
@@ -178,6 +187,9 @@ public sealed record ShellSettings
             AutoHide = s.Get<bool>("panel.auto-hide"),
             Clock24 = s.Get<bool>("clock.24-hour"),
             WorldClocks = s.Get<TomlArray>("clock.world-clocks").OfType<string>().ToList(),
+            Favorites = s.Get<TomlArray>("launcher.favorites").OfType<string>().ToList(),
+            Wallpaper = s.Get<string>("desktop.wallpaper"),
+            DesktopIcons = s.Get<bool>("desktop.icons"),
             IconTheme = s.Get<string>("icons.theme"),
             TrayVisibility = visibility,
         };
@@ -188,6 +200,7 @@ public sealed record ShellSettings
         => other is not null && Edge == other.Edge && Thickness == other.Thickness && OtherScreens == other.OtherScreens
             && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
             && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks)
+            && Favorites.SequenceEqual(other.Favorites) && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
             && IconTheme == other.IconTheme && TrayVisibility.Count == other.TrayVisibility.Count
             && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);
 
