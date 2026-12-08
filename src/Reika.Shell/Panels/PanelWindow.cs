@@ -71,6 +71,9 @@ sealed class PanelWindow : ShellWindow
             // From the far end inward: the clock, the tray, the pager.
             Clock = new ClockButton(this) { [DockPanel.DockProperty] = end };
             _row.Children.Add(Clock);
+            // Reika's own items after other programs'.
+            Bell = new Notifications.BellButton(this) { [DockPanel.DockProperty] = end, Margin = vertical ? new Thickness(0, 0, 0, 2) : new Thickness(0, 0, 2, 0) };
+            _row.Children.Add(Bell);
             TrayStrip = new Tray.TrayStrip(this, ShellHost.Tray) { [DockPanel.DockProperty] = end };
             _row.Children.Add(TrayStrip);
             Pager = new Pager(this) { [DockPanel.DockProperty] = end };
@@ -181,6 +184,8 @@ sealed class PanelWindow : ShellWindow
     public ClockButton? Clock { get; }
 
     public Tray.TrayStrip? TrayStrip { get; }
+
+    public Notifications.BellButton? Bell { get; }
 
     public Pager? Pager { get; }
 

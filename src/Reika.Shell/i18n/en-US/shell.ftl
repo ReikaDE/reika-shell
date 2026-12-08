@@ -120,3 +120,32 @@ shell-launcher-logout = Log out
 shell-launcher-shutdown = Shut down
 shell-launcher-add-favorite = Add to favorites
 shell-launcher-remove-favorite = Remove from favorites
+
+## Notifications
+
+shell-notifications = Notifications
+# The bell's tooltip.
+shell-notifications-count = { $count ->
+        [0] No new notifications
+        [one] One notification
+       *[other] { $count } notifications
+    }
+shell-notifications-empty = No new notifications
+shell-notifications-clear-all = Clear all
+shell-notifications-dnd = Do not disturb
+shell-notifications-dismiss = Dismiss
+# The time of a notification that came less than a minute ago.
+shell-notifications-now = now
+
+## The on-screen display
+
+shell-osd-volume = Volume
+shell-osd-microphone = Microphone
+shell-osd-brightness = Brightness
+# In place of the level while muted; the design writes it in capitals.
+shell-osd-mute = MUTE
+# For screen readers. $what: one of the names above. $value: percent.
+shell-osd-level = { $what } { $value }%
+shell-osd-muted = { $what } muted
+shell-osd-dnd-on = Do not disturb is on
+shell-osd-dnd-off = Do not disturb is off

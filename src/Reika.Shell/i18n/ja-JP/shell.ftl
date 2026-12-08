@@ -88,3 +88,27 @@ shell-launcher-logout = ログアウト
 shell-launcher-shutdown = シャットダウン
 shell-launcher-add-favorite = お気に入りに追加
 shell-launcher-remove-favorite = お気に入りから削除
+
+## 通知
+
+shell-notifications = 通知
+shell-notifications-count = { $count ->
+        [0] 新しい通知はありません
+       *[other] 通知 { $count } 件
+    }
+shell-notifications-empty = 新しい通知はありません
+shell-notifications-clear-all = すべて消去
+shell-notifications-dnd = 応答不可
+shell-notifications-dismiss = 閉じる
+shell-notifications-now = たった今
+
+## OSD
+
+shell-osd-volume = 音量
+shell-osd-microphone = マイク
+shell-osd-brightness = 明るさ
+shell-osd-mute = ミュート
+shell-osd-level = { $what } { $value }%
+shell-osd-muted = { $what } はミュート中
+shell-osd-dnd-on = 応答不可: オン
+shell-osd-dnd-off = 応答不可: オフ

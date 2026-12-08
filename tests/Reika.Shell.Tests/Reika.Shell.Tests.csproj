@@ -19,6 +19,8 @@
     <!-- Built first, and started by the panel tests as a program of its own. -->
     <ProjectReference Include="$(ReikaToolkitDir)/samples/Reika.Gallery/Reika.Gallery.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="$(ReikaToolkitDir)/tests/Reika.UI.Tests/HeadlessCompositor.cs" Link="HeadlessCompositor.cs" />
+    <!-- A bus of the test's own for the notification server. -->
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/PrivateBus.cs" Link="PrivateBus.cs" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

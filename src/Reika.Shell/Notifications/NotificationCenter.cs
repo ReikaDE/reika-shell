@@ -1,0 +1,222 @@
+// SPDX-FileCopyrightText: 2026 ReikaDE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using Avalonia.Threading;
+using Reika.Services.Notifications;
+
+namespace Reika.Shell.Notifications;
+
+/// <summary>
+/// The notifications: the server on the session bus (or
+/// <c>--notifications-bus ADDRESS</c>; none with <c>--no-notifications</c>),
+/// the cards on screen, and the history since it was last cleared, newest
+/// first. Do not disturb keeps every card but critical ones off the
+/// screen; they still go into the history. Use on the UI thread.
+/// </summary>
+static class NotificationCenter
+{
+    /// <summary>How long a card stays when its program does not say.</summary>
+    public static readonly TimeSpan DefaultTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>The most cards on screen at once.</summary>
+    public const int MaxCards = 3;
+
+    /// <summary>The most kept in the history.</summary>
+    public const int MaxHistory = 100;
+
+    static NotificationServer? _server;
+    static readonly List<Notification> s_history = [];
+    static NotificationStack? _stack;
+
+    /// <summary>The history, newest first.</summary>
+    public static IReadOnlyList<Notification> History => s_history;
+
+    /// <summary>How many came since the history was last opened.</summary>
+    public static int Unread { get; private set; }
+
+    /// <summary>Whether only critical notifications show.</summary>
+    public static bool DoNotDisturb { get; private set; }
+
+    /// <summary>
+    /// The history is open: cards stay off the screen, since the list shows
+    /// them already.
+    /// </summary>
+    public static bool HistoryOpen { get; private set; }
+
+    /// <summary>The history, the unread count, or Do not disturb changed.</summary>
+    public static event EventHandler? Changed;
+
+    /// <summary>For tests: what is on screen, oldest first.</summary>
+    internal static IReadOnlyList<Notification> OnScreen => _stack?.Shown ?? [];
+
+    public static void Start(string[] args)
+    {
+        if (args.Contains("--no-notifications"))
+            return;
+        var address = Program.Option(args, "--notifications-bus") ?? Services.Tray.TrayHost.SessionBusAddress;
+        if (address is null)
+        {
+            Log.Write("notifications: no bus");
+            return;
+        }
+        var server = new NotificationServer(address, SynchronizationContext.Current, version: typeof(NotificationCenter).Assembly.GetName().Version?.ToString(3) ?? "1");
+        server.Diagnostic += (_, what) => Log.Write($"notifications: {what}");
+        server.Notified += (_, e) => Add(e.Notification, e.Replaces);
+        server.Withdrawn += (_, id) => Remove(id, "withdrawn");
+        _server = server;
+        Log.Run(Started(server), "notifications");
+    }
+
+    static async Task Started(NotificationServer server)
+    {
+        if (!await server.StartAsync())
+            Log.Write("notifications: not started");
+    }
+
+    static void Add(Notification notification, bool replaces)
+    {
+        Log.Write($"notifications: {(replaces ? "replaced" : "new")} {notification.Id} from {Describe(notification)}"
+            + $", {notification.Urgency.ToString().ToLowerInvariant()}{(notification.Transient ? ", transient" : "")}");
+        var index = s_history.FindIndex(n => n.Id == notification.Id);
+        if (index >= 0)
+            s_history.RemoveAt(index);
+        if (!notification.Transient)
+        {
+            s_history.Insert(0, notification);
+            if (s_history.Count > MaxHistory)
+                s_history.RemoveRange(MaxHistory, s_history.Count - MaxHistory);
+            // A replacement (a progress, a volume) is no new message.
+            if (!replaces)
+                Unread++;
+        }
+        var critical = notification.Urgency == NotificationUrgency.Critical;
+        if (DoNotDisturb && !critical)
+        {
+            // Off the screen at once, so its program hears it went.
+            _stack?.Remove(notification.Id);
+            Expire(notification.Id);
+        }
+        else if (!HistoryOpen)
+            Stack().Show(notification);
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    static NotificationStack Stack()
+    {
+        if (_stack is { IsOpen: true } open)
+            return open;
+        var stack = new NotificationStack();
+        stack.Emptied += (_, _) =>
+        {
+            if (_stack == stack)
+                _stack = null;
+            stack.Close();
+        };
+        _stack = stack;
+        return stack;
+    }
+
+    /// <summary>Its program closed it: from the screen and the history.</summary>
+    static void Remove(uint id, string why)
+    {
+        _stack?.Remove(id);
+        if (s_history.RemoveAll(n => n.Id == id) > 0)
+            Changed?.Invoke(null, EventArgs.Empty);
+        Log.Write($"notifications: {why} {id}");
+    }
+
+    /// <summary>A card's time ran out, or it left the screen for newer ones: it stays in the history.</summary>
+    public static void Expire(uint id) => _server?.Close(id, NotificationCloseReason.Expired);
+
+    /// <summary>The user dismissed it: from the screen and the history.</summary>
+    public static void Dismiss(uint id)
+    {
+        _server?.Close(id, NotificationCloseReason.Dismissed);
+        Remove(id, "dismissed");
+    }
+
+    /// <summary>Clears the history.</summary>
+    public static void ClearAll()
+    {
+        foreach (var n in s_history.ToList())
+            _server?.Close(n.Id, NotificationCloseReason.Dismissed);
+        s_history.Clear();
+        Unread = 0;
+        Log.Write("notifications: cleared");
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// A button, or the card itself (<c>default</c>): its program hears
+    /// it, and the card goes unless it is resident.
+    /// </summary>
+    public static void Invoke(uint id, string key)
+    {
+        if (_server is not { } server)
+            return;
+        Log.Write($"notifications: {key} on {id}");
+        if (!server.Invoke(id, key))
+        {
+            _stack?.Remove(id);
+            // An action is no dismissal: it stays in the history.
+        }
+    }
+
+    /// <summary>Whether its program still listens for its buttons.</summary>
+    public static bool IsOpen(uint id) => _server?.Open.Contains(id) == true;
+
+    /// <summary>The history was looked at.</summary>
+    public static void MarkRead()
+    {
+        if (Unread == 0)
+            return;
+        Unread = 0;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Takes the cards off the screen while the history is open. They stay
+    /// open, so their actions still work from the list.
+    /// </summary>
+    public static void SetHistoryOpen(bool open)
+    {
+        HistoryOpen = open;
+        if (open && _stack is { } stack)
+        {
+            _stack = null;
+            stack.Withdraw();
+        }
+    }
+
+    public static void SetDoNotDisturb(bool on)
+    {
+        if (on == DoNotDisturb)
+            return;
+        DoNotDisturb = on;
+        Log.Write($"notifications: do not disturb {(on ? "on" : "off")}");
+        if (on && _stack is { } stack)
+        {
+            foreach (var n in stack.Shown.Where(n => n.Urgency != NotificationUrgency.Critical).ToList())
+            {
+                stack.Remove(n.Id);
+                Expire(n.Id);
+            }
+        }
+        Osd.OsdHost.ShowText(on ? "moon" : "bell", on ? Strings.ShellOsdDndOn : Strings.ShellOsdDndOff);
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    static string Describe(Notification n) =>
+        n.AppName.Length > 0 ? n.AppName : n.DesktopEntry.Length > 0 ? n.DesktopEntry : n.Sender;
+
+    /// <summary>Ends the server: notifications go to whoever takes the name next.</summary>
+    public static void Stop()
+    {
+        if (_server is { } server)
+        {
+            _server = null;
+            _ = server.DisposeAsync();
+        }
+        Dispatcher.UIThread.VerifyAccess();
+    }
+}

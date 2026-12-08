@@ -147,6 +147,7 @@ static class ShellHost
     {
         Settings = LoadSettings();
         Tray = Shell.Tray.ShellTray.Start(args);
+        Notifications.NotificationCenter.Start(args);
         var environment = XdgEnvironment.FromProcess();
         Apps = Applications.Load(environment);
         Mime = Desktop.Mime.Load(environment.AllDataDirs);
@@ -190,6 +191,8 @@ static class ShellHost
             TaskFocus.Update(ShellWindows.Windows);
         };
         ShellOutputs.Changed += (_, _) => Reconcile();
+        // After the desktops are known: the first list shows no OSD.
+        Osd.OsdHost.Start(args);
         // Meta, on the screen under the pointer.
         ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
         ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
@@ -336,6 +339,8 @@ static class ShellHost
 
     static void Exit(int code)
     {
+        Osd.OsdHost.Stop();
+        Notifications.NotificationCenter.Stop();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown(code);
     }
