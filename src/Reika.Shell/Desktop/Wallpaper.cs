@@ -5,6 +5,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Reika.UI.Theme;
 
 namespace Reika.Shell.Desktop;
@@ -28,7 +29,7 @@ sealed class Wallpaper : Control
         DetachedFromVisualTree += (_, _) => Appearance.Changed -= OnAppearance;
     }
 
-    void OnAppearance(object? sender, ThemeData theme) => InvalidateVisual();
+    void OnAppearance(object? sender, ThemeData theme) => Dispatcher.UIThread.Post(InvalidateVisual);
 
     Color Token(string token, Color fallback)
         => this.BrushOf(token) is ISolidColorBrush b ? b.Color : fallback;

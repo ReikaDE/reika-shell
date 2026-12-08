@@ -64,6 +64,7 @@ sealed class CalendarPopup
         {
             _applet.Focus();
             panel.KeysTo(_applet);
+            Ui.CloseWithWindow(_popup);
             panel.Log("calendar opened");
         };
         _popup.Closed += (_, _) =>

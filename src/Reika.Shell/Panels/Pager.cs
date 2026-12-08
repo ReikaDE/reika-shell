@@ -7,6 +7,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Reika.Shell.Surfaces;
 using Reika.UI.Theme;
 using L = Reika.Localization.Localization;
@@ -55,7 +56,7 @@ sealed class Pager : StackPanel
 
     void OnChanged(object? sender, EventArgs e) => Rebuild();
 
-    void OnAppearance(object? sender, ThemeData e) => Rebuild();
+    void OnAppearance(object? sender, ThemeData e) => Dispatcher.UIThread.Post(Rebuild);
 
     void Rebuild()
     {

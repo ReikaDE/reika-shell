@@ -92,6 +92,7 @@ sealed class TrayOverflow
                 _applet.Focus();
                 _panel.KeysTo(_applet);
             }
+            Ui.CloseWithWindow(_popup);
             _panel.Log("tray overflow opened");
         };
         _popup.Closed += (_, _) =>

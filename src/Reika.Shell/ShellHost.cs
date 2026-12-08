@@ -151,7 +151,14 @@ static class ShellHost
         Apps = Applications.Load(environment);
         Mime = Desktop.Mime.Load(environment.AllDataDirs);
         Icons = new Icons(new IconLookup(environment, Settings.IconTheme, Appearance.Current.Dark));
-        Appearance.Changed += (_, _) => ReplaceIcons();
+        // The theme can change while the shell runs; the event comes on the
+        // watcher's thread.
+        Appearance.Changed += (_, theme) => Dispatcher.UIThread.Post(() =>
+        {
+            Log.Write($"theme: {theme.Id}");
+            ReplaceIcons();
+        });
+        Appearance.Follow();
 
         _watcher = new ConfigWatcher(ShellSettings.Layers);
         _watcher.Changed += (_, _) => Dispatcher.UIThread.Post(Reload);

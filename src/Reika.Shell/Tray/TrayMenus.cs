@@ -93,6 +93,7 @@ sealed class TrayMenus(PanelWindow panel)
         menu.Opened += (_, _) =>
         {
             panel.KeysTo(Ui.FocusMenu(menu));
+            Ui.CloseWithWindow(menu);
             OpenChanged?.Invoke(this, true);
             Log(item, "menu opened");
         };

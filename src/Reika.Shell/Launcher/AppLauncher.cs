@@ -325,7 +325,11 @@ sealed class AppLauncher : UserControl
             _window.Log($"launcher: {(isFavorite ? "unfavorite" : "favorite")} {entry.Id}");
         };
         var menu = new MenuFlyout { Items = { item }, Placement = PlacementMode.Pointer };
-        menu.Opened += (_, _) => Ui.FocusMenu(menu);
+        menu.Opened += (_, _) =>
+        {
+            Ui.FocusMenu(menu);
+            Ui.CloseWithWindow(menu);
+        };
         menu.ShowAt(button, showAtPointer: true);
     }
 

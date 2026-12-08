@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Reika.Shell.Settings;
 using Reika.Shell.Surfaces;
 using Reika.UI.Theme;
@@ -62,7 +63,7 @@ sealed class TaskBar : Panel
 
     void OnChanged(object? sender, EventArgs e) => Rebuild();
 
-    void OnAppearance(object? sender, ThemeData e) => Rebuild();
+    void OnAppearance(object? sender, ThemeData e) => Dispatcher.UIThread.Post(Rebuild);
 
     double Length => Panel.Vertical ? Bounds.Height : Bounds.Width;
 

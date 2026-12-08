@@ -81,6 +81,7 @@ sealed class TaskGroupPopup
         {
             frame.Focus();
             bar.Panel.KeysTo(frame);
+            Ui.CloseWithWindow(_popup);
             bar.Panel.Log($"group opened: {button.Entry.AppId}");
         };
         _popup.Closed += (_, _) =>

@@ -69,6 +69,7 @@ static class TaskMenu
         menu.Opened += (_, _) =>
         {
             bar.Panel.KeysTo(Ui.FocusMenu(menu));
+            Ui.CloseWithWindow(menu);
             bar.Panel.Log("menu opened");
         };
         menu.Closed += (_, _) =>

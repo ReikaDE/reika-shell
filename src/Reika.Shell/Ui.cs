@@ -3,8 +3,10 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace Reika.Shell;
 
@@ -40,6 +42,42 @@ static class Ui
         presenter.Focusable = true;
         presenter.Focus();
         return presenter;
+    }
+
+    /// <summary>
+    /// Closes an open popup when its window closes under it. The compositor
+    /// dismisses a panel's popup on a click outside the shell (a window),
+    /// where the panel gets no focus-leave, and Avalonia's popup does not
+    /// hear of it: it would stay open, and the panel keep the keyboard.
+    /// </summary>
+    public static void CloseWithWindow(Popup popup)
+    {
+        if (popup.Child is { } child)
+            CloseWithWindow(child, () => popup.IsOpen, () => popup.IsOpen = false);
+    }
+
+    /// <inheritdoc cref="CloseWithWindow(Popup)"/>
+    public static void CloseWithWindow(MenuFlyout menu)
+    {
+        if (menu.Items.OfType<Control>().FirstOrDefault() is { } item)
+            CloseWithWindow(item, () => menu.IsOpen, menu.Hide);
+    }
+
+    static void CloseWithWindow(Visual inside, Func<bool> isOpen, Action close)
+    {
+        if (TopLevel.GetTopLevel(inside) is not PopupRoot root)
+            return;
+        void OnClosed(object? sender, EventArgs e)
+        {
+            root.Closed -= OnClosed;
+            // Not while the window is closing; and not if it opened again.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (isOpen() && TopLevel.GetTopLevel(inside) is null or PopupRoot { PlatformImpl: null })
+                    close();
+            });
+        }
+        root.Closed += OnClosed;
     }
 
     static string Pascal(string token)
