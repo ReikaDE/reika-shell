@@ -192,6 +192,8 @@ static class ShellHost
         };
         ShellOutputs.Changed += (_, _) => Reconcile();
         // After the desktops are known: the first list shows no OSD.
+        Audio.ShellAudio.Start(args);
+        Power.ShellPower.Start(args);
         Osd.OsdHost.Start(args);
         // Meta, on the screen under the pointer.
         ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
@@ -340,6 +342,8 @@ static class ShellHost
     static void Exit(int code)
     {
         Osd.OsdHost.Stop();
+        Audio.ShellAudio.Stop();
+        Power.ShellPower.Stop();
         Notifications.NotificationCenter.Stop();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown(code);

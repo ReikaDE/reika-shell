@@ -12,6 +12,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Stand-ins for UPower, power-profiles-daemon, and logind. -->
+    <PackageReference Include="Tmds.DBus.Generator" PrivateAssets="all" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
@@ -21,6 +23,11 @@
     <Compile Include="$(ReikaToolkitDir)/tests/Reika.UI.Tests/HeadlessCompositor.cs" Link="HeadlessCompositor.cs" />
     <!-- A bus of the test's own for the notification server. -->
     <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/PrivateBus.cs" Link="PrivateBus.cs" />
+    <!-- A private PipeWire, and stand-ins for the power services. -->
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/PrivateAudio.cs" Link="PrivateAudio.cs" />
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/PowerStandIns.cs" Link="PowerStandIns.cs" />
+    <AdditionalFiles Include="$(ReikaToolkitDir)/src/Reika.Services/Power/DBus/org.freedesktop.UPower.xml;$(ReikaToolkitDir)/src/Reika.Services/Power/DBus/org.freedesktop.UPower.Device.xml;$(ReikaToolkitDir)/src/Reika.Services/Power/DBus/org.freedesktop.UPower.KbdBacklight.xml;$(ReikaToolkitDir)/src/Reika.Services/Power/DBus/net.hadess.PowerProfiles.xml;$(ReikaToolkitDir)/src/Reika.Services/Power/DBus/org.freedesktop.login1.xml"
+                     GenerateDBusTypes="true" DBusGeneratorMode="Handler" Namespace="Reika.Services.Tests.StandIns" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

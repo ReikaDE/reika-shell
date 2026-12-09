@@ -7,7 +7,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Reika.Services.Audio;
-using Reika.Services.Power;
 using Reika.Shell.Panels;
 using Reika.Shell.Settings;
 using Reika.Shell.Surfaces;
@@ -39,9 +38,15 @@ static class OsdHost
     static ShellWindow? _window;
     static OsdCard? _card;
     static readonly DispatcherTimer s_timer = new() { Interval = Time };
-    static AudioWatcher? _audio;
-    static BacklightWatcher? _backlight;
     static string? _desktop;
+
+    /// <summary>
+    /// Applets that show audio or brightness themselves: while one is open,
+    /// its changes need no OSD (question 31).
+    /// </summary>
+    internal static int AudioQuiet { get; set; }
+
+    internal static int BrightnessQuiet { get; set; }
 
     /// <summary>For tests and logs: what was shown last.</summary>
     internal static string Last { get; private set; } = "";
@@ -49,23 +54,18 @@ static class OsdHost
     public static void Start(string[] args)
     {
         s_timer.Tick += (_, _) => Hide();
-        if (!args.Contains("--no-audio"))
+        if (Audio.ShellAudio.Mixer is { } mixer)
+            mixer.Changed += (_, e) =>
+            {
+                if (AudioQuiet == 0)
+                    OnAudio(e.Previous, e.Current);
+            };
+        var backlight = Power.ShellPower.Backlight;
+        backlight.Changed += (_, _) =>
         {
-            _audio = new AudioWatcher(SynchronizationContext.Current, "Reika shell", Program.Option(args, "--audio-server"));
-            _audio.Diagnostic += (_, what) => Log.Write($"audio: {what}");
-            _audio.Changed += (_, e) => OnAudio(e.Previous, e.Current);
-            if (!_audio.Start())
-                Log.Write("audio: not watched");
-        }
-        _backlight = Program.Option(args, "--backlights") is { } root
-            ? new BacklightWatcher(SynchronizationContext.Current, root)
-            : new BacklightWatcher(SynchronizationContext.Current);
-        _backlight.Changed += (_, _) =>
-        {
-            if (_backlight.Level is { } level)
+            if (backlight.Level is { } level && BrightnessQuiet == 0)
                 ShowLevel(OsdKind.Brightness, level, false);
         };
-        Log.Write(_backlight.Start() ? $"backlight: {_backlight.Device}, {_backlight.Level} %" : "backlight: none");
         _desktop = ActiveDesktop();
         ShellWindows.DesktopsChanged += (_, _) => OnDesktops();
     }
@@ -187,8 +187,6 @@ static class OsdHost
     public static void Stop()
     {
         Hide();
-        _audio?.Dispose();
-        _backlight?.Dispose();
     }
 }
 

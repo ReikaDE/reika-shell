@@ -112,3 +112,41 @@ shell-osd-level = { $what } { $value }%
 shell-osd-muted = { $what } はミュート中
 shell-osd-dnd-on = 応答不可: オン
 shell-osd-dnd-off = 応答不可: オフ
+
+## 音量アプレット
+
+shell-audio = オーディオ
+shell-audio-output = 出力
+shell-audio-microphone = マイク
+shell-audio-programs = アプリケーション
+shell-audio-muted = ミュート中
+shell-audio-mute = { $what } をミュート
+shell-audio-unmute = { $what } のミュートを解除
+shell-audio-no-server = オーディオサーバーがありません
+shell-audio-no-programs = 再生中のものはありません
+shell-audio-tip = 音量 { $value }%
+shell-audio-tip-muted = 音量: ミュート中
+
+## 電源アプレット
+
+shell-power = 電源とバッテリー
+shell-power-charging = 充電中
+shell-power-discharging = バッテリー駆動
+shell-power-full = 充電完了
+shell-power-waiting = 接続済み、充電していません
+shell-power-empty = 空
+shell-power-full-in = 満充電まで { $time }
+shell-power-left = 残り { $time }
+shell-power-hours = { $hours } 時間 { $minutes } 分
+shell-power-minutes = { $minutes } 分
+shell-power-profile = 電源プロファイル
+shell-power-saver = 省電力
+shell-power-balanced = バランス
+shell-power-performance = パフォーマンス
+shell-power-performance-note = 消費電力が増え、発熱も多くなります。
+shell-power-screen = 画面の明るさ
+shell-power-keyboard = キーボードのバックライト
+shell-power-block-sleep = スリープと画面ロックを止める
+shell-power-devices = デバイス
+shell-power-low = { $value }% · 残りわずか
+shell-power-tip = バッテリー { $value }%、{ $state }

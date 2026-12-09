@@ -29,6 +29,13 @@ sealed class AppIcon : Decorator
 
     public double Size { get; }
 
+    /// <summary>The design's glyph shown when the theme has none of the names.</summary>
+    public string FallbackGlyph
+    {
+        get => _fallback.Glyph ?? "window";
+        set => _fallback.Glyph = value;
+    }
+
     /// <summary>The icon names to try in order.</summary>
     public IReadOnlyList<string> Names
     {

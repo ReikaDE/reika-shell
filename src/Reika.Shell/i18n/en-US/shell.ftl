@@ -149,3 +149,47 @@ shell-osd-level = { $what } { $value }%
 shell-osd-muted = { $what } muted
 shell-osd-dnd-on = Do not disturb is on
 shell-osd-dnd-off = Do not disturb is off
+
+## The volume applet (the tray's speaker).
+
+shell-audio = Audio
+# The section with the output devices, and the output's own level.
+shell-audio-output = Output
+shell-audio-microphone = Microphone
+shell-audio-programs = Applications
+shell-audio-muted = Muted
+# $what: Output, Microphone, or a program's name.
+shell-audio-mute = Mute { $what }
+shell-audio-unmute = Unmute { $what }
+shell-audio-no-server = No audio server
+shell-audio-no-programs = Nothing is playing
+# The tray item's tooltip. $value: percent.
+shell-audio-tip = Volume { $value }%
+shell-audio-tip-muted = Volume muted
+
+## The power applet (the tray's battery).
+
+shell-power = Power and battery
+shell-power-charging = Charging
+shell-power-discharging = On battery
+shell-power-full = Fully charged
+shell-power-waiting = Plugged in, not charging
+shell-power-empty = Empty
+# $time: shell-power-hours or shell-power-minutes.
+shell-power-full-in = Full in { $time }
+shell-power-left = { $time } left
+shell-power-hours = { $hours } h { $minutes } min
+shell-power-minutes = { $minutes } min
+shell-power-profile = Power profile
+shell-power-saver = Power save
+shell-power-balanced = Balanced
+shell-power-performance = Performance
+shell-power-performance-note = Uses more power and runs warmer.
+shell-power-screen = Screen brightness
+shell-power-keyboard = Keyboard backlight
+shell-power-block-sleep = Block sleep and screen locking
+shell-power-devices = Devices
+# A connected device at 15% or less. $value: percent.
+shell-power-low = { $value }% · low
+# The tray item's tooltip. $value: percent; $state: one of the states above.
+shell-power-tip = Battery { $value }%, { $state }
