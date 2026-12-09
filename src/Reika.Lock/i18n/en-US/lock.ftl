@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 ReikaDE contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The lock screen's text. The source language: every message is here first.
+
+# The screen's name for screen readers.
+lock-screen = Screen locked
+# The tag above the clock: $host is the computer's name.
+lock-label = { $host } · session locked
+
+## The clock. The formats are .NET date patterns: "dddd" is the weekday,
+## "d" the day, "MMMM" the month, "HH" the hours from 00 to 23, "h" from
+## 1 to 12, "mm" the minutes, "tt" AM or PM.
+
+lock-date = dddd d MMMM
+lock-hours-24 = HH
+lock-hours-12 = %h
+lock-minutes = mm
+lock-designator = tt
+
+## The password panel
+
+lock-password = Password
+lock-unlock = Unlock
+lock-prompt = Enter your password to unlock
+lock-verifying = Verifying…
+lock-caps-lock = Caps Lock is on
+# $left: the tries before the lock makes the user wait 30 seconds.
+lock-wrong = Wrong password. { $left ->
+        [one] One try left before a 30 s wait.
+       *[other] { $left } tries left before a 30 s wait.
+    }
+# $seconds: how long until the next try.
+lock-wait = Wrong password. Try again in { $seconds } s.
+lock-error = The password cannot be checked now.
+
+## The other screens: the password panel is on the screen with the pointer.
+
+lock-hint-title = Locked
+lock-hint = Move the pointer here to unlock
+
+## Now playing
+
+lock-media-previous = Previous
+lock-media-play = Play
+lock-media-pause = Pause
+lock-media-next = Next
+
+## The bottom bar
+
+# Notifications are never shown while locked, only how many came.
+lock-notifications = { $count ->
+        [one] One notification · hidden while locked
+       *[other] { $count } notifications · hidden while locked
+    }
+# $percent: the battery's charge.
+lock-battery = { $percent }%

@@ -64,13 +64,22 @@ static class NotificationCenter
         server.Notified += (_, e) => Add(e.Notification, e.Replaces);
         server.Withdrawn += (_, id) => Remove(id, "withdrawn");
         _server = server;
-        Log.Run(Started(server), "notifications");
+        Log.Run(Started(server, address), "notifications");
     }
 
-    static async Task Started(NotificationServer server)
+    static UnreadExport? _export;
+
+    static async Task Started(NotificationServer server, string address)
     {
         if (!await server.StartAsync())
             Log.Write("notifications: not started");
+        // The lock screen's count.
+        _export = await UnreadExport.StartAsync(address, Unread);
+        if (_export is not null)
+        {
+            Changed += (_, _) => _export?.Set(Unread);
+            Log.Write("notifications: the count is exported");
+        }
     }
 
     static void Add(Notification notification, bool replaces)
@@ -212,6 +221,8 @@ static class NotificationCenter
     /// <summary>Ends the server: notifications go to whoever takes the name next.</summary>
     public static void Stop()
     {
+        _export?.Dispose();
+        _export = null;
         if (_server is { } server)
         {
             _server = null;

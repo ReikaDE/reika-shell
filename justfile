@@ -3,7 +3,7 @@
 
 configuration := "Release"
 # Programs that ship: `just aot` publishes each with NativeAOT (CI runs it).
-aot_projects := "src/Reika.Shell"
+aot_projects := "src/Reika.Shell src/Reika.Lock"
 prefix := env("PREFIX", "/usr/local")
 destdir := env("DESTDIR", "")
 export REIKA_FEED := env("REIKA_FEED", justfile_directory() / "../Avalonia/artifacts/reika-feed")
@@ -35,12 +35,15 @@ aot:
             -p:TreatWarningsAsErrors=true -o "artifacts/aot/$(basename "$project")"
     done
 
-# The shell, published with NativeAOT, into $DESTDIR$PREFIX/lib/reika-shell
-# (the path the compositor's allow list names).
+# The shell and the lock, published with NativeAOT, into
+# $DESTDIR$PREFIX/lib/reika-shell (the path the compositor's allow list
+# names), and the lock's PAM service into $DESTDIR/etc/pam.d.
 install: aot
     @just destdir="{{destdir}}" prefix="{{prefix}}" install-built
 
-# What `just aot` built, without building: the program and its native
-# libraries, not its symbols or documentation.
+# What `just aot` built, without building: the programs and their native
+# libraries, not their symbols or documentation.
 install-built:
     install -Dm755 -t "{{destdir}}{{prefix}}/lib/reika-shell" artifacts/aot/Reika.Shell/reika-shell artifacts/aot/Reika.Shell/*.so
+    install -Dm755 -t "{{destdir}}{{prefix}}/lib/reika-shell" artifacts/aot/Reika.Lock/reika-lock
+    install -Dm644 packaging/pam/reika-lock "{{destdir}}/etc/pam.d/reika-lock"

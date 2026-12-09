@@ -17,6 +17,15 @@ starts it again after a crash. It ends with status 0 when the compositor
 goes away, and on SIGTERM. Programs that it starts run in scopes of their
 own, so they stay when the shell ends.
 
+`reika-lock`, the lock screen, is built here too and installed beside the
+shell as `/usr/lib/reika-shell/reika-lock`. Only the compositor starts it,
+as its `[session] locker`, and starts it again if it dies: the session
+stays locked until the lock program unlocks it. It checks the password
+through PAM with the `reika-lock` service (`packaging/pam/reika-lock`,
+installed to `/etc/pam.d`). The password panel is on the screen under the
+pointer; the other screens show the clock. It shows what is playing
+(MPRIS) and how many notifications came, never what they say.
+
 ## Building
 
 Requires [`just`](https://github.com/casey/just), the .NET 10 SDK, and a

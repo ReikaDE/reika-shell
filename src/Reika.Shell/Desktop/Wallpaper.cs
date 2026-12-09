@@ -31,8 +31,10 @@ sealed class Wallpaper : Control
 
     void OnAppearance(object? sender, ThemeData theme) => Dispatcher.UIThread.Post(InvalidateVisual);
 
+    // Without the shell's helpers: reika-lock draws it too.
     Color Token(string token, Color fallback)
-        => this.BrushOf(token) is ISolidColorBrush b ? b.Color : fallback;
+        => this.TryFindResource("Reika.Brush." + string.Concat(token.Split('-').Select(p => char.ToUpperInvariant(p[0]) + p[1..])), out var value)
+            && value is ISolidColorBrush b ? b.Color : fallback;
 
     public override void Render(DrawingContext context)
     {

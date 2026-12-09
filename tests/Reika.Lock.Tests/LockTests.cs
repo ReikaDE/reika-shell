@@ -1,0 +1,208 @@
+// SPDX-FileCopyrightText: 2026 ReikaDE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Diagnostics;
+
+namespace Reika.Lock.Tests;
+
+/// <summary>
+/// The lock program against the compositor's lock rules (M1 part 3's
+/// table), as a second test written apart from the compositor's own: the
+/// compositor's checks with a real lock client, and the lock's own
+/// behavior. Headless, in folders of the test's own, with the test build
+/// (a stand-in for PAM). Skipped without a <c>reika-comp</c> build.
+/// </summary>
+public sealed class LockTests
+{
+    const string Password = "rain on the street";
+
+    /// <summary>
+    /// Unlocking: a wrong password is refused, the right one unlocks, and
+    /// the window behind gets the keyboard back. While locked, Alt+F4 and
+    /// Ctrl+Alt+Backspace do nothing (the window stays, the compositor runs).
+    /// </summary>
+    [Fact]
+    public async Task OnlyThePasswordUnlocksAndTheWindowGetsTheKeyboardBack()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            exec {"{gallery}"}
+            wait-windows 1 30000
+            wait 1500
+            move 320 240
+            {LockRun.LockKeys}
+            wait 8000
+            key alt down
+            key f4 tap
+            key alt up
+            key ctrl down
+            key alt down
+            key backspace tap
+            key alt up
+            key ctrl up
+            {LockRun.Type("xx")}
+            key return tap
+            wait 2000
+            {LockRun.Type(Password)}
+            key return tap
+            wait 4000
+            windows
+            wait 120000
+            """);
+        await run.WaitForLock("lock: locked (HEADLESS-1)");
+        await run.WaitForComp("session locked");
+        await run.WaitFor("a wrong password", r => r.LockLines.Any(l => l.StartsWith("lock: wrong password", StringComparison.Ordinal) && l.EndsWith("2 tries left", StringComparison.Ordinal)));
+        await run.WaitForLock("lock: unlocked");
+        await run.WaitForComp("session unlocked");
+        await run.WaitForComp("script: window");
+        var comp = run.CompLines;
+        // Alt+F4 closed nothing; the compositor did not quit; the window has the keyboard again.
+        Assert.Single(comp, l => l.Contains("script: window", StringComparison.Ordinal));
+        Assert.Contains(comp, l => l.Contains("script: keyboard focus", StringComparison.Ordinal) && l.Contains("focus=\"window", StringComparison.Ordinal));
+        // The wrong password was checked once, and nothing was logged of what was typed.
+        Assert.Equal(2, run.LockLines.Count(l => l == "lock: checking the password"));
+        Assert.DoesNotContain(run.LockLines, l => l.Contains("rain", StringComparison.Ordinal) || l.Contains("xx", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Two screens: the password panel is where the pointer is, and moves
+    /// with it, clearing what was half typed. A screen plugged in while
+    /// locked gets a lock; when the prompt's screen goes, the prompt moves.
+    /// </summary>
+    [Fact]
+    public async Task ThePromptFollowsThePointerAcrossScreensAndPlugs()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            move 300 300
+            {LockRun.LockKeys}
+            wait 8000
+            {LockRun.Type("ab")}
+            move 1100 300
+            wait 1500
+            plug 640x480
+            wait 4000
+            unplug HEADLESS-2
+            wait 3000
+            {LockRun.Type(Password)}
+            key return tap
+            wait 120000
+            """, ["640x480", "640x480"]);
+        await run.WaitForLock("lock: prompt on HEADLESS-1");
+        await run.WaitFor("the lock on both screens", r => r.LockLines.Any(l => l.StartsWith("lock: locked (", StringComparison.Ordinal) && l.Contains("HEADLESS-2", StringComparison.Ordinal)));
+        await run.WaitForLock("lock: a half-typed password on HEADLESS-1 cleared");
+        await run.WaitForLock("lock: prompt on HEADLESS-2");
+        await run.WaitForLock("lock: screen HEADLESS-3");
+        await run.WaitForLock("lock: screen HEADLESS-2 gone");
+        await run.WaitForLock("lock: unlocked");
+        await run.WaitForComp("session unlocked");
+        var lines = run.LockLines;
+        // After HEADLESS-2 went, the prompt was on a screen that is there.
+        var gone = Array.IndexOf(lines, "lock: screen HEADLESS-2 gone");
+        Assert.Contains(lines.Skip(gone), l => l is "lock: prompt on HEADLESS-1" or "lock: prompt on HEADLESS-3");
+        // The half-typed "ab" was never checked: only the password was.
+        Assert.Single(lines, l => l == "lock: checking the password");
+    }
+
+    /// <summary>
+    /// Killing the lock, or ending it with SIGTERM, leaves the session
+    /// locked: the compositor starts it again, and only the password
+    /// unlocks. A second lock program is refused while one is alive.
+    /// </summary>
+    [Fact]
+    public async Task EndingTheLockLeavesTheSessionLocked()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            exec {"{gallery}"}
+            wait-windows 1 30000
+            wait 1500
+            move 320 240
+            {LockRun.LockKeys}
+            wait 40000
+            exec {"{lock}"}
+            wait 13000
+            windows
+            {LockRun.Type(Password)}
+            key return tap
+            wait 4000
+            windows
+            wait 120000
+            """);
+        await run.WaitForLock("lock: locked (HEADLESS-1)");
+        var first = run.LockPids.Single();
+        using (var process = Process.GetProcessById(first))
+            process.Kill();
+        await run.WaitForComp("the lock program died; the session stays locked");
+        await run.WaitForComp("starting the locker again");
+        await run.WaitForLock("lock: locked (HEADLESS-1)", 2);
+        var second = run.LockPids[1];
+        Process.Start("kill", ["-TERM", second.ToString(System.Globalization.CultureInfo.InvariantCulture)])!.WaitForExit();
+        await run.WaitForLock("lock: ending on SIGTERM; the session stays locked");
+        await run.WaitForComp("the lock program died; the session stays locked", 2);
+        await run.WaitForComp("starting the locker again", 2);
+        await run.WaitForLock("lock: locked (HEADLESS-1)", 3);
+
+        // The script's second lock program, while the third is alive: refused,
+        // it ends (by the watchdog today: the toolkit waits for its surfaces'
+        // first configure on the UI thread, which a refused lock never gets).
+        await run.WaitForComp("refused another lock program");
+        await run.WaitFor("the refused lock ending", r => r.LockLines.Any(l =>
+            l == "lock: the compositor ended the lock, or another program holds it"
+            || l.StartsWith("lock: not confirmed in", StringComparison.Ordinal)));
+        await run.WaitForLock("lock: unlocked");
+        await run.WaitForComp("session unlocked");
+        await run.WaitForComp("script: window", 2);
+        var comp = run.CompLines;
+        // Unlocked once, at the end: after both ends and the refusal.
+        Assert.Single(comp, l => l.Contains("session unlocked", StringComparison.Ordinal));
+        var unlocked = Array.FindIndex(comp, l => l.Contains("session unlocked", StringComparison.Ordinal));
+        var refused = Array.FindIndex(comp, l => l.Contains("refused another lock program", StringComparison.Ordinal));
+        Assert.True(refused < unlocked);
+        // While locked, the keyboard was on the lock's surface; after, on the window again.
+        var focus = comp.Where(l => l.Contains("script: keyboard focus", StringComparison.Ordinal)).ToArray();
+        Assert.Contains("focus=\"another surface\"", focus[0], StringComparison.Ordinal);
+        Assert.Contains("focus=\"window", focus[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Three wrong passwords make a wait in which nothing is checked; an
+    /// error from PAM is shown and counts as no try.
+    /// </summary>
+    [Fact]
+    public async Task ThreeWrongPasswordsMakeAWait()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 8000
+            {LockRun.Type("broken")}
+            key return tap
+            wait 1500
+            {LockRun.Type("one")}
+            key return tap
+            wait 1500
+            {LockRun.Type("two")}
+            key return tap
+            wait 1500
+            {LockRun.Type("three")}
+            key return tap
+            wait 1500
+            screenshot {"{shots}"}/wait.png
+            {LockRun.Type(Password)}
+            key return tap
+            wait 120000
+            """);
+        await run.WaitFor("the third wrong password", r => r.LockLines.Any(l => l.EndsWith("0 tries left", StringComparison.Ordinal)));
+        await run.WaitForComp("screenshot written");
+        await Task.Delay(2000, TestContext.Current.CancellationToken);
+        var lines = run.LockLines;
+        Assert.Contains(lines, l => l.StartsWith("lock: the password cannot be checked", StringComparison.Ordinal));
+        // "broken", one, two, three: four checks; the password typed in the wait is not one.
+        Assert.Equal(4, lines.Count(l => l == "lock: checking the password"));
+        Assert.DoesNotContain("lock: unlocking", lines);
+        Assert.DoesNotContain(run.CompLines, l => l.Contains("session unlocked", StringComparison.Ordinal));
+    }
+}

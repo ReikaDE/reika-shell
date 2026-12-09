@@ -1,0 +1,129 @@
+// SPDX-FileCopyrightText: 2026 ReikaDE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Collections.Concurrent;
+using Reika.Services.Tests;
+using Tmds.DBus.Protocol;
+
+namespace Reika.Lock.Tests;
+
+/// <summary>
+/// What the lock reads from the session bus, on a private bus of the
+/// test's own: now playing from a stand-in MPRIS player, and the unread
+/// count from a stand-in for the shell. Never the session's bus.
+/// </summary>
+public sealed class BusTests
+{
+    /// <summary>A player that plays one track, and remembers what it was asked.</summary>
+    sealed class Player(string status) : IPathMethodHandler
+    {
+        public ConcurrentQueue<string> Calls { get; } = new();
+
+        public string Path => "/org/mpris/MediaPlayer2";
+
+        public bool HandlesChildPaths => false;
+
+        public ValueTask HandleMethodAsync(MethodContext context)
+        {
+            var request = context.Request;
+            if (request.InterfaceAsString == "org.freedesktop.DBus.Properties" && request.MemberAsString == "GetAll")
+            {
+                using var writer = context.CreateReplyWriter("a{sv}");
+                writer.WriteDictionary(new Dictionary<string, VariantValue>
+                {
+                    ["PlaybackStatus"] = VariantValue.String(status),
+                    ["Metadata"] = new Dict<string, VariantValue>
+                    {
+                        ["xesam:title"] = VariantValue.String("Night Drive 1984"),
+                        ["xesam:artist"] = new Array<string> { "Tracks" }.AsVariantValue(),
+                    }.AsVariantValue(),
+                    ["CanGoNext"] = VariantValue.Bool(true),
+                    ["CanGoPrevious"] = VariantValue.Bool(false),
+                    ["CanPlay"] = VariantValue.Bool(true),
+                    ["CanPause"] = VariantValue.Bool(true),
+                });
+                context.Reply(writer.CreateMessage());
+            }
+            else if (request.InterfaceAsString == "org.mpris.MediaPlayer2.Player")
+            {
+                Calls.Enqueue(request.MemberAsString ?? "");
+                using var writer = context.CreateReplyWriter(null);
+                context.Reply(writer.CreateMessage());
+            }
+            else
+            {
+                context.ReplyUnknownMethodError();
+            }
+            return default;
+        }
+    }
+
+    /// <summary>The shell's count, as reika-shell exports it.</summary>
+    sealed class Shell : IPathMethodHandler
+    {
+        public uint Unread = 3;
+
+        public string Path => "/org/reika/Shell";
+
+        public bool HandlesChildPaths => false;
+
+        public ValueTask HandleMethodAsync(MethodContext context)
+        {
+            if (context.Request.MemberAsString == "GetUnread")
+            {
+                using var writer = context.CreateReplyWriter("u");
+                writer.WriteUInt32(Unread);
+                context.Reply(writer.CreateMessage());
+            }
+            else
+            {
+                context.ReplyUnknownMethodError();
+            }
+            return default;
+        }
+    }
+
+    [Fact]
+    public async Task TheLockShowsNowPlayingAndOnlyTheCountOfNotifications()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        Assert.SkipWhen(PrivateBus.Daemon is null, "No dbus-daemon.");
+        await using var bus = await PrivateBus.StartAsync();
+        using var connection = new DBusConnection(bus.Address);
+        await connection.ConnectAsync();
+        var player = new Player("Playing");
+        var shell = new Shell();
+        connection.AddMethodHandler(player);
+        connection.AddMethodHandler(shell);
+        await connection.RequestNameAsync("org.mpris.MediaPlayer2.test", RequestNameOptions.None);
+        await connection.RequestNameAsync("org.reika.Shell", RequestNameOptions.None);
+
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 8000
+            screenshot {"{shots}"}/media.png
+            wait 120000
+            """, ["1280x720"], $"--session-bus '{bus.Address}'");
+        await run.WaitForLock("lock: locked (HEADLESS-1)");
+        await run.WaitForLock("media: playing in org.mpris.MediaPlayer2.test");
+        await run.WaitForLock("notifications: 3 unread");
+
+        // The shell's signal: the count follows.
+        shell.Unread = 5;
+        using (var writer = connection.GetMessageWriter())
+        {
+            writer.WriteSignalHeader(null, "/org/reika/Shell", "org.reika.Shell.Notifications", "UnreadChanged", "u");
+            writer.WriteUInt32(5);
+            connection.TrySendMessage(writer.CreateMessage());
+        }
+        await run.WaitForLock("notifications: 5 unread");
+
+        await run.WaitForComp("screenshot written");
+
+        // The player goes: nothing playing.
+        await connection.ReleaseNameAsync("org.mpris.MediaPlayer2.test");
+        await run.WaitForLock("media: nothing playing");
+        Assert.True(File.Exists(Path.Combine(run.Folder, "media.png")));
+    }
+}

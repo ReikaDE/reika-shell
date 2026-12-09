@@ -1,8 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Reika.Lock/Reika.Lock.csproj" />
     <Project Path="src/Reika.Shell/Reika.Shell.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Reika.Lock.TestBuild/Reika.Lock.TestBuild.csproj" />
+    <Project Path="tests/Reika.Lock.Tests/Reika.Lock.Tests.csproj" />
     <Project Path="tests/Reika.Shell.Tests/Reika.Shell.Tests.csproj" />
   </Folder>
 </Solution>

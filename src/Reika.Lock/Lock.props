@@ -1,0 +1,21 @@
+<!-- SPDX-FileCopyrightText: 2026 ReikaDE contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project>
+  <!-- What reika-lock and its test build share. -->
+  <ItemGroup>
+    <PackageReference Include="Tomlyn" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.UI/Reika.UI.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Shell.Surfaces/Reika.Shell.Surfaces.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Services/Reika.Services.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Localization/Reika.Localization.csproj" />
+    <ProjectReference Include="$(ReikaToolkitDir)/src/Reika.Config/Reika.Config.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The shell's wallpaper and settings (the clock's format, the
+         wallpaper), so the lock looks like the desktop it covers. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Desktop/Wallpaper.cs" Link="Shared/Wallpaper.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Settings/ShellSettings.cs" Link="Shared/ShellSettings.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Reika.Shell/Resources/shell.toml" LogicalName="shell.toml" Link="Shared/shell.toml" />
+  </ItemGroup>
+</Project>

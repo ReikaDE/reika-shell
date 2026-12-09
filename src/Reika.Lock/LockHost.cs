@@ -1,0 +1,349 @@
+// SPDX-FileCopyrightText: 2026 ReikaDE contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using Reika.Services.Power;
+using Reika.Shell.Settings;
+using Reika.Shell.Surfaces;
+using Tmds.DBus.Protocol;
+
+namespace Reika.Lock;
+
+/// <summary>
+/// The lock: it asks the compositor to lock, puts a lock on every screen
+/// (and on screens plugged in later), shows the password panel on the
+/// screen that has the keyboard (the compositor gives it to the one under
+/// the pointer) and moves it with the pointer, clearing a half-typed
+/// password. Only a right password unlocks. Ending any other way (a
+/// signal, a crash, the compositor refusing) leaves the session locked:
+/// the compositor keeps it so and starts its locker again.
+/// </summary>
+static class LockHost
+{
+    static readonly List<LockView> Views = [];
+    static readonly Attempts Tries = new(TimeProvider.System);
+    static ShellLock? _lock;
+    static LockModel _model = null!;
+    static IAuthenticator _authenticator = null!;
+    static LockView? _prompt;
+    static bool _busy, _failed, _error, _unlocking;
+    static string? _moduleMessage;
+    static NowPlaying? _media;
+    static UnreadCount? _unread;
+    static PowerService? _power;
+    static DBusConnection? _bus;
+    // Kept, or the handlers go with them.
+    static PosixSignalRegistration[] _signals = [];
+    static readonly TimeSpan Confirmation = TimeSpan.FromSeconds(10);
+    static Timer? _watchdog;
+    static bool _confirmed;
+
+    public static async Task StartAsync(string[] args)
+    {
+        Log.Write($"lock: started, pid {Environment.ProcessId}");
+        _signals = [EndOn(PosixSignal.SIGTERM), EndOn(PosixSignal.SIGINT), EndOn(PosixSignal.SIGHUP)];
+        _authenticator = Authenticators.Make();
+        if (!ShellLock.IsSupported)
+        {
+            Log.Write("lock: the compositor offers no session lock (or not to this program)");
+            Exit(1);
+            return;
+        }
+        var settings = LoadSettings();
+        var account = Account.Current();
+        _media = new NowPlaying();
+        _model = new LockModel(account, Environment.MachineName, settings.Wallpaper, settings.Clock24, _media);
+        _model.Ticked += (_, _) => Tick();
+
+        // A refused lock's surfaces are never configured, and the toolkit
+        // waits for that on the UI thread, which then never hears that the
+        // lock was refused: without the compositor's word in time, the
+        // program ends. The session stays as it is either way.
+        _watchdog = new Timer(_ =>
+        {
+            if (Volatile.Read(ref _confirmed))
+                return;
+            Log.Write($"lock: not confirmed in {Confirmation.TotalSeconds:0} s (refused, or the compositor is stuck); ending");
+            Environment.Exit(1);
+        }, null, Confirmation, Timeout.InfiniteTimeSpan);
+        _lock = await ShellLock.LockAsync(output => View(output.Name));
+        _lock.Locked += (_, _) =>
+        {
+            Volatile.Write(ref _confirmed, true);
+            Log.Write($"lock: locked ({string.Join(", ", _lock.Windows.Keys.Order(StringComparer.Ordinal))})");
+        };
+        _lock.Finished += (_, _) =>
+        {
+            if (_unlocking)
+                return;
+            Log.Write("lock: the compositor ended the lock, or another program holds it");
+            Exit(1);
+        };
+        Log.Write($"lock: asked, for {account.Login}");
+
+        // What the bottom bar and now playing need; none of it is needed to unlock.
+        StartPower(args);
+        Log.Run(StartSessionBusAsync(Program.Option(args, "--session-bus") ?? DBusAddress.Session), "lock: session bus");
+    }
+
+    static ShellSettings LoadSettings()
+    {
+        try
+        {
+            return ShellSettings.Load(ShellSettings.Layers, p => Log.Write($"settings: {p}"));
+        }
+        catch (Reika.Config.ConfigException e)
+        {
+            Log.Write($"settings: {e.Message}");
+            return new ShellSettings();
+        }
+    }
+
+    static LockView View(string output)
+    {
+        var view = new LockView(output, _model);
+        view.Activated += (_, _) => MovePrompt(view);
+        view.Field.Submitted += (_, _) => Submit(view);
+        view.Field.Edited += (_, _) =>
+        {
+            _failed = _error = false;
+            _moduleMessage = null;
+            UpdateStatus();
+        };
+        view.Field.CapsLockChanged += (_, _) => UpdateStatus();
+        view.AttachedToVisualTree += (_, _) =>
+        {
+            Views.Add(view);
+            if (TopLevel.GetTopLevel(view) is WindowBase window)
+                window.Activated += (_, _) => MovePrompt(view);
+            Log.Write($"lock: screen {output}");
+            if (_prompt is null)
+                MovePrompt(view);
+            else
+                view.SetPrompt(false);
+        };
+        view.DetachedFromVisualTree += (_, _) =>
+        {
+            Views.Remove(view);
+            Log.Write($"lock: screen {output} gone");
+            if (_prompt == view)
+            {
+                _prompt = null;
+                if (Views.Count > 0)
+                    MovePrompt(Views[0]);
+            }
+        };
+        return view;
+    }
+
+    /// <summary>The password panel goes to this screen; the other one's half-typed password is cleared.</summary>
+    static void MovePrompt(LockView view)
+    {
+        if (!Views.Contains(view))
+            return;
+        // The window has the keyboard now: the field takes it.
+        if (_prompt == view)
+        {
+            view.Field.Focus();
+            return;
+        }
+        _prompt?.SetPrompt(false);
+        _prompt = view;
+        view.SetPrompt(true);
+        _failed = _error = false;
+        _moduleMessage = null;
+        UpdateStatus();
+        view.Field.Focus();
+        Log.Write($"lock: prompt on {view.OutputName}");
+    }
+
+    static void Submit(LockView view)
+    {
+        if (view != _prompt || _busy || _unlocking || Tries.Remaining > TimeSpan.Zero || view.Field.Length == 0)
+            return;
+        var password = view.Field.Take();
+        _busy = true;
+        _failed = _error = false;
+        _moduleMessage = null;
+        UpdateStatus();
+        Log.Write("lock: checking the password");
+        Log.Run(CheckAsync(password), "lock");
+    }
+
+    static async Task CheckAsync(byte[] password)
+    {
+        AuthOutcome outcome;
+        try
+        {
+            outcome = await Task.Run(() => _authenticator.Authenticate(_model.Account.Login, password));
+        }
+        catch (Exception e)
+        {
+            outcome = new AuthOutcome(AuthResult.Error, [], e.Message);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(password);
+        }
+        _busy = false;
+        switch (outcome.Result)
+        {
+            case AuthResult.Success:
+                if (outcome.Detail is { } detail)
+                    Log.Write($"lock: {detail}");
+                Unlock();
+                return;
+            case AuthResult.Failed:
+                Tries.Failed();
+                _failed = true;
+                _moduleMessage = outcome.Messages.LastOrDefault();
+                Log.Write($"lock: wrong password ({outcome.Detail}); {Tries.Left} tries left");
+                _prompt?.Shake();
+                break;
+            default:
+                _error = true;
+                _moduleMessage = outcome.Messages.LastOrDefault();
+                Log.Write($"lock: the password cannot be checked: {outcome.Detail}");
+                break;
+        }
+        UpdateStatus();
+        _prompt?.Field.Focus();
+    }
+
+    /// <summary>The status line of the screen with the prompt, in the design's order.</summary>
+    static void UpdateStatus()
+    {
+        if (_prompt is not { } view)
+            return;
+        var wait = Tries.Remaining;
+        if (_busy)
+            view.SetStatus(Strings.LockVerifying, StatusTone.Busy, enabled: false);
+        else if (wait > TimeSpan.Zero)
+            view.SetStatus(Strings.LockWait((int)Math.Ceiling(wait.TotalSeconds)), StatusTone.Error, enabled: false);
+        else if (_failed)
+            view.SetStatus(_moduleMessage ?? Strings.LockWrong(Tries.Left), StatusTone.Error, enabled: true);
+        else if (_error)
+            view.SetStatus(_moduleMessage ?? Strings.LockError, StatusTone.Error, enabled: true);
+        else if (view.Field.CapsLock == true)
+            view.SetStatus(Strings.LockCapsLock, StatusTone.Warning, enabled: true);
+        else
+            view.SetStatus(Strings.LockPrompt, StatusTone.Prompt, enabled: true);
+    }
+
+    static bool _waiting;
+
+    /// <summary>Every second: the wait's countdown, and the field again when it ends.</summary>
+    static void Tick()
+    {
+        var waiting = Tries.Remaining > TimeSpan.Zero;
+        if (waiting || _waiting)
+        {
+            if (_waiting && !waiting)
+            {
+                _failed = false;
+                Log.Write("lock: the wait is over");
+            }
+            UpdateStatus();
+            if (!waiting)
+                _prompt?.Field.Focus();
+        }
+        _waiting = waiting;
+    }
+
+    static void Unlock()
+    {
+        if (_lock is not { } shellLock || _unlocking)
+            return;
+        _unlocking = true;
+        Log.Write("lock: unlocking");
+        shellLock.Unlock();
+        // Time for the request to reach the compositor before the
+        // connection closes; it would stay locked otherwise, which is safe.
+        DispatcherTimer.RunOnce(() =>
+        {
+            Log.Write("lock: unlocked");
+            Exit(0);
+        }, TimeSpan.FromMilliseconds(250));
+    }
+
+    static void StartPower(string[] args)
+    {
+        if (args.Contains("--no-power"))
+            return;
+        var power = new PowerService(Program.Option(args, "--power-bus"), SynchronizationContext.Current);
+        power.Changed += (_, _) => _model.SetBattery(power.State.Battery?.Percent);
+        _power = power;
+        Log.Run(StartedPower(power), "power");
+    }
+
+    static async Task StartedPower(PowerService power)
+    {
+        if (!await power.StartAsync())
+            Log.Write("power: not started");
+        _model.SetBattery(power.State.Battery?.Percent);
+    }
+
+    /// <summary>Now playing, and the shell's unread count, on the session bus.</summary>
+    static async Task StartSessionBusAsync(string? address)
+    {
+        if (address is null)
+        {
+            Log.Write("lock: no session bus");
+            return;
+        }
+        var bus = new DBusConnection(address);
+        try
+        {
+            await bus.ConnectAsync();
+        }
+        catch (Exception e)
+        {
+            Log.Write($"lock: cannot reach the session bus: {e.Message}");
+            bus.Dispose();
+            return;
+        }
+        _bus = bus;
+        _unread = new UnreadCount();
+        _unread.Changed += (_, _) => _model.SetNotifications(_unread.Count);
+        await _media!.StartAsync(bus);
+        await _unread.StartAsync(bus);
+    }
+
+    static PosixSignalRegistration EndOn(PosixSignal signal) => PosixSignalRegistration.Create(signal, context =>
+    {
+        context.Cancel = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Log.Write($"lock: ending on {context.Signal}; the session stays locked");
+            Exit(0);
+        });
+    });
+
+    static void Exit(int code)
+    {
+        _media?.Dispose();
+        _unread?.Dispose();
+        _bus?.Dispose();
+        if (_power is { } power)
+            _ = power.DisposeAsync();
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown(code);
+        else
+            Environment.Exit(code);
+    }
+}
+
+/// <summary>How the password is checked: PAM; a stand-in only in the test build.</summary>
+static partial class Authenticators
+{
+#if REIKA_LOCK_TEST
+    public static IAuthenticator Make() => new TestAuthenticator();
+#else
+    public static IAuthenticator Make() => new PamAuthenticator();
+#endif
+}

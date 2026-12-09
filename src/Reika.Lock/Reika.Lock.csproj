@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- reika-lock: the session's lock screen, started only by the compositor
+       ([session] locker), never by the shell. tests/Reika.Lock.TestBuild
+       builds the same sources with a stand-in for PAM; this project never
+       has one. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Reika.Lock</RootNamespace>
+    <AssemblyName>reika-lock</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <Import Project="Lock.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Reika.Lock.Tests" />
+  </ItemGroup>
+</Project>

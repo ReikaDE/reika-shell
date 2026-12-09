@@ -13,7 +13,7 @@
 pkgname=reika-shell
 pkgver=0.1.0.r0.g0000000
 pkgrel=1
-pkgdesc="Reika DE's shell: the panel, the launcher, and the desktop"
+pkgdesc="Reika DE's shell: the panel, the launcher, the desktop, and the lock screen"
 arch=(x86_64)
 url="https://github.com/ReikaDE/reika-shell"
 # The shell is GPL; the toolkit and Avalonia, built into it, are MIT.
@@ -23,14 +23,17 @@ license=(GPL-3.0-or-later MIT)
 # ICU for the languages; cairo and librsvg for SVG icons; Wayland,
 # xkbcommon, gbm (mesa), and drm for the windows. The program loads most of
 # them when it runs, so namcap does not see them.
+# pam: the lock screen checks the password through it.
 depends=(reika-comp reika-session reika-theme reika-fonts
-         glibc fontconfig icu cairo librsvg wayland libxkbcommon mesa libdrm)
+         glibc fontconfig icu cairo librsvg wayland libxkbcommon mesa libdrm pam)
 makedepends=(git just dotnet-sdk clang lld)
 # The tray's tests start a private dbus-daemon.
 checkdepends=(dbus)
 optdepends=('xdg-utils: opening files on the desktop'
             'fcitx5: input methods in the launcher'
             'fcitx5-mozc: Japanese input in the launcher')
+# The lock's PAM service, which the administrator may change.
+backup=(etc/pam.d/reika-lock)
 options=(!debug !lto)
 source=("${pkgname}::git+${REIKA_SRC:+file://}${REIKA_SRC:-ssh://git@github.com/ReikaDE/reika-shell.git}"
         "reika-epoch::git+https://github.com/ReikaDE/reika-epoch.git"

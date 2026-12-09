@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Reika.Lock.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Tests do not ship. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <ReikaAnalyzers>false</ReikaAnalyzers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Its parts (PAM, the tries, the account), tested in this process. -->
+    <ProjectReference Include="../../src/Reika.Lock/Reika.Lock.csproj" />
+    <!-- Started by the compositor in the headless tests: the lock with a stand-in for PAM. -->
+    <ProjectReference Include="../Reika.Lock.TestBuild/Reika.Lock.TestBuild.csproj" ReferenceOutputAssembly="false" />
+    <!-- A window behind the lock. -->
+    <ProjectReference Include="$(ReikaToolkitDir)/samples/Reika.Gallery/Reika.Gallery.csproj" ReferenceOutputAssembly="false" />
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.UI.Tests/HeadlessCompositor.cs" Link="HeadlessCompositor.cs" />
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/PrivateBus.cs" Link="PrivateBus.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Gallery</_Parameter1>
+      <_Parameter2>$(ReikaToolkitDir)/samples/Reika.Gallery/bin/$(Configuration)/$(TargetFramework)/Reika.Gallery</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Compositor</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../../reika-comp/target/release/reika-comp</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Lock</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../Reika.Lock.TestBuild/bin/$(Configuration)/$(TargetFramework)/reika-lock-test</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

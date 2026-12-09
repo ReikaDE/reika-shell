@@ -1,0 +1,8 @@
+#%PAM-1.0
+# SPDX-FileCopyrightText: 2026 ReikaDE contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# reika-lock, the lock screen: the password is checked as a console login
+# checks it (and pam_faillock counts wrong ones the same way).
+
+auth include login

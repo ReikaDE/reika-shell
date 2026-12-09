@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- reika-lock-test: reika-lock's sources with a stand-in for PAM
+       (TestAuthenticator.cs), for the headless lock tests. Never shipped,
+       never installed: the stand-in exists only in this program. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Reika.Lock</RootNamespace>
+    <AssemblyName>reika-lock-test</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);REIKA_LOCK_TEST</DefineConstants>
+    <!-- Tests do not ship. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LockSources>$(MSBuildThisFileDirectory)../../src/Reika.Lock/</LockSources>
+  </PropertyGroup>
+  <Import Project="$(LockSources)Lock.props" />
+  <ItemGroup>
+    <Compile Include="$(LockSources)**/*.cs" Exclude="$(LockSources)bin/**;$(LockSources)obj/**" Link="Lock/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(LockSources)i18n/**/*.ftl" LogicalName="i18n/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AdditionalFiles Include="$(LockSources)i18n/**/*.ftl" />
+  </ItemGroup>
+</Project>
