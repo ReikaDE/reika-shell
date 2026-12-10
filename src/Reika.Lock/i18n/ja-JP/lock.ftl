@@ -39,3 +39,4 @@ lock-media-next = 次へ
 
 lock-notifications = 通知 { $count } 件 · ロック中は非表示
 lock-battery = { $percent }%
+lock-power = 電源

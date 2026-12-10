@@ -9,7 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
-namespace Reika.Lock;
+namespace Reika.Shell.Auth;
 
 /// <summary>
 /// The password field (the design's <c>rk-lock-field input</c>): what is

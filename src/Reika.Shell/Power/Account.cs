@@ -3,7 +3,7 @@
 
 using System.Runtime.InteropServices;
 
-namespace Reika.Lock;
+namespace Reika.Shell.Power;
 
 /// <summary>Who is logged in: the login name for PAM, and the name to show.</summary>
 sealed record Account(string Login, string Name)
@@ -46,6 +46,42 @@ sealed record Account(string Login, string Name)
         }
         return new Account(Environment.UserName, Environment.UserName);
     }
+
+    /// <summary>A user by uid, from the password database; null when there is none.</summary>
+    public static unsafe Account? OfUid(uint uid)
+    {
+        var buffer = new byte[16384];
+        Passwd entry;
+        Passwd* found = null;
+        fixed (byte* b = buffer)
+        {
+            if (GetPwUid(uid, &entry, b, (nuint)buffer.Length, &found) != 0 || found is null)
+                return null;
+            var login = Marshal.PtrToStringUTF8((nint)entry.Name) ?? "";
+            var gecos = entry.Gecos is null ? "" : Marshal.PtrToStringUTF8((nint)entry.Gecos) ?? "";
+            return new Account(login, NameOf(login, gecos));
+        }
+    }
+
+    [DllImport("libc", EntryPoint = "getpwnam_r")]
+    static extern unsafe int GetPwNam(byte* name, Passwd* entry, byte* buffer, nuint size, Passwd** result);
+
+    /// <summary>A login name's uid; null when there is no such user.</summary>
+    public static unsafe uint? UidOf(string login)
+    {
+        var name = System.Text.Encoding.UTF8.GetBytes(login + "\0");
+        var buffer = new byte[16384];
+        Passwd entry;
+        Passwd* found = null;
+        fixed (byte* n = name)
+        fixed (byte* b = buffer)
+        {
+            return GetPwNam(n, &entry, b, (nuint)buffer.Length, &found) == 0 && found is not null ? entry.Uid : null;
+        }
+    }
+
+    /// <summary>The process's uid.</summary>
+    public static uint CurrentUid => GetUid();
 
     /// <summary>The comment's first field (the full name), else the login name.</summary>
     internal static string NameOf(string login, string gecos)

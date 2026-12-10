@@ -19,7 +19,10 @@ namespace Reika.Shell;
 /// <c>--language TAG</c> override the settings; <c>--tray-bus ADDRESS</c>
 /// hosts the tray of another bus than the session's; <c>--no-tray</c>
 /// hosts none; <c>--no-desktop</c> draws no desktops. It exits with status 0 when the compositor goes away,
-/// and on SIGTERM or SIGINT.
+/// and on SIGTERM or SIGINT. <c>--power-key</c> only tells the running
+/// shell that the power key was pressed, and ends. <c>--no-polkit</c>
+/// starts no polkit agent, and <c>--no-power-key</c> leaves the power key
+/// to logind.
 /// </summary>
 public static class Program
 {
@@ -27,6 +30,8 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Contains("--power-key"))
+            return Power.PowerKey.Send(Option(args, "--session-bus"));
         // Before the options, so their problems are reported.
         Appearance.Problem += (_, p) => Log.Write($"theme: {p}");
         L.Problem += (_, p) => Log.Write($"localization: {p.Description}");

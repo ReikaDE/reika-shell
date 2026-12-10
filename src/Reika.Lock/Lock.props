@@ -17,5 +17,20 @@
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Desktop/Wallpaper.cs" Link="Shared/Wallpaper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Settings/ShellSettings.cs" Link="Shared/ShellSettings.cs" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Reika.Shell/Resources/shell.toml" LogicalName="shell.toml" Link="Shared/shell.toml" />
+    <!-- The scrim, the account, the password field, and the power prompt with its texts. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Desktop/Scrim.cs" Link="Shared/Scrim.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/Account.cs" Link="Shared/Account.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/PowerPrompt.cs" Link="Shared/PowerPrompt.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/Logins.cs" Link="Shared/Logins.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/PowerActions.cs" Link="Shared/PowerActions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Auth/PasswordField.cs" Link="Shared/PasswordField.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Reika.Shell/i18n/**/power.ftl" LogicalName="i18n/%(RecursiveDir)%(Filename)%(Extension)" Link="Shared/i18n/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)../Reika.Shell/i18n/**/power.ftl" Link="Shared/i18n/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The shell's files name the shell's helpers and texts. -->
+    <Using Include="Reika.Shell" />
+    <Using Include="Reika.Shell.Desktop" />
+    <Using Include="Reika.Shell.Power" />
+    <Using Include="Reika.Shell.Auth" />
+    <Using Include="Reika.Lock.Strings" Alias="Strings" />
   </ItemGroup>
 </Project>

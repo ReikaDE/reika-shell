@@ -22,6 +22,28 @@ sealed class Wallpaper : Control
 
     static readonly City Town = City.Build();
 
+    /// <summary>
+    /// The user's wallpaper when it can be read, else Reika's own: for the
+    /// lock screen and the power prompt, which cover the desktop.
+    /// </summary>
+    /// <param name="path">The image's path; empty for Reika's own.</param>
+    /// <param name="log">Told why the image is not shown.</param>
+    public static Control Of(string path, Action<string> log)
+    {
+        if (path.Length > 0)
+        {
+            try
+            {
+                return new Image { Source = new Avalonia.Media.Imaging.Bitmap(path), Stretch = Stretch.UniformToFill };
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+            {
+                log($"wallpaper {path} cannot be shown ({e.Message}); Reika's own instead");
+            }
+        }
+        return new Wallpaper();
+    }
+
     public Wallpaper()
     {
         ClipToBounds = true;

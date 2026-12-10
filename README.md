@@ -26,6 +26,16 @@ installed to `/etc/pam.d`). The password panel is on the screen under the
 pointer; the other screens show the clock. It shows what is playing
 (MPRIS) and how many notifications came, never what they say.
 
+The shell is also the session's polkit agent: when a program asks for
+administrator rights (`pkexec`, say), it asks for the password on the
+primary screen and hands it to polkit's own helper through its socket
+(`/run/polkit/agent-helper.socket`, polkit 126 or later); the shell never
+checks a password itself. Three wrong passwords refuse the request, and a
+lock cancels it. The power prompt (Lock, Sleep, Log out, Restart, Shut
+down) opens from the launcher and from the power key: the shell holds
+logind's `handle-power-key` lock, and the compositor's binding runs
+`reika-shell --power-key`, which tells the running shell.
+
 ## Building
 
 Requires [`just`](https://github.com/casey/just), the .NET 10 SDK, and a

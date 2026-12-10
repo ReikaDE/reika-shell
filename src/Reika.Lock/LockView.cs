@@ -9,7 +9,6 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Reika.Shell.Desktop;
 using Reika.UI.Controls;
 using L = Reika.Localization.Localization;
@@ -52,6 +51,8 @@ sealed class LockView : Panel
     readonly TextBlock _notifications = new() { Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel _battery;
     readonly TextBlock _batteryText = new() { VerticalAlignment = VerticalAlignment.Center };
+    readonly ChamferBorder _bar;
+    PowerPrompt? _power;
     bool _prompt;
 
     public LockView(string output, LockModel model)
@@ -60,7 +61,7 @@ sealed class LockView : Panel
         Model = model;
         Name = "Lock";
         AutomationProperties.SetName(this, Strings.LockScreen);
-        Children.Add(WallpaperOf(model.WallpaperPath));
+        Children.Add(Wallpaper.Of(model.WallpaperPath, why => Log.Write($"lock: {why}")));
         Children.Add(new Scrim());
 
         // The clock, the date, and now playing, at the bottom left.
@@ -197,7 +198,18 @@ sealed class LockView : Panel
             Spacing = 6,
             Children = { new Icon { Glyph = "battery", Size = 16, VerticalAlignment = VerticalAlignment.Center }, _batteryText },
         }.Res(TextElement.ForegroundProperty, Ui.Brush("ink-muted"));
-        var bar = new ChamferBorder
+        var power = new Button
+        {
+            Name = "LockPower",
+            Classes = { "ghost" },
+            Padding = new Thickness(8, 4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new Icon { Glyph = "power", Size = 16 },
+        };
+        AutomationProperties.SetName(power, Strings.LockPower);
+        ToolTip.SetTip(power, Strings.LockPower);
+        power.Click += (_, _) => PowerRequested?.Invoke(this, EventArgs.Empty);
+        var bar = _bar = new ChamferBorder
         {
             Name = "LockBar",
             Height = 44,
@@ -210,7 +222,7 @@ sealed class LockView : Panel
             {
                 Children =
                 {
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { _battery } }.Docked(Dock.Right),
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { _battery, power } }.Docked(Dock.Right),
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { _notifications } },
                 },
             },
@@ -239,14 +251,40 @@ sealed class LockView : Panel
     /// <summary>The pointer came here, or the plate was clicked: the prompt should move here.</summary>
     public event EventHandler? Activated;
 
+    /// <summary>The bar's power button was pressed.</summary>
+    public event EventHandler? PowerRequested;
+
+    /// <summary>The power prompt on this screen, while it is open.</summary>
+    public PowerPrompt? Power => _power;
+
+    /// <summary>Shows the power prompt here, in place of the clock, the panel, and the bar.</summary>
+    public void ShowPower(PowerPrompt prompt)
+    {
+        HidePower();
+        _power = prompt;
+        _left.IsVisible = _auth.IsVisible = _hint.IsVisible = _bar.IsVisible = false;
+        Children.Add(prompt);
+    }
+
+    /// <summary>Closes the power prompt, and shows the lock again.</summary>
+    public void HidePower()
+    {
+        if (_power is not { } prompt)
+            return;
+        _power = null;
+        Children.Remove(prompt);
+        _left.IsVisible = _bar.IsVisible = true;
+        SetPrompt(_prompt);
+    }
+
     /// <summary>Whether this screen shows the password panel; else the plate.</summary>
     public bool HasPrompt => _prompt;
 
     public void SetPrompt(bool prompt)
     {
         _prompt = prompt;
-        _auth.IsVisible = prompt;
-        _hint.IsVisible = !prompt;
+        _auth.IsVisible = prompt && _power is null;
+        _hint.IsVisible = !prompt && _power is null;
         _media.ShowHere = prompt;
         if (!prompt && Field.Length > 0)
         {
@@ -303,43 +341,5 @@ sealed class LockView : Panel
         _notifications.IsVisible = Model.Notifications is > 0;
         _battery.IsVisible = Model.Battery is not null;
         _batteryText.Text = Model.Battery is { } percent ? Strings.LockBattery(percent) : "";
-    }
-
-    /// <summary>The user's wallpaper when it can be read, else Reika's own.</summary>
-    static Control WallpaperOf(string path)
-    {
-        if (path.Length > 0)
-        {
-            try
-            {
-                return new Image { Source = new Bitmap(path), Stretch = Stretch.UniformToFill };
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-            {
-                Log.Write($"lock: wallpaper {path} cannot be shown ({e.Message}); Reika's own instead");
-            }
-        }
-        return new Wallpaper();
-    }
-}
-
-/// <summary>The design's scrim: <c>scrim</c> with a 1 px <c>scanline</c> every 4 px.</summary>
-sealed class Scrim : Control
-{
-    public Scrim() => IsHitTestVisible = false;
-
-    public override void Render(DrawingContext context)
-    {
-        var bounds = new Rect(Bounds.Size);
-        if (this.BrushOf("scrim") is { } scrim)
-            context.FillRectangle(scrim, bounds);
-        if (this.BrushOf("scanline") is not { } line)
-            return;
-        // On whole device pixels, from the bottom as CSS's 0deg gradient.
-        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        var step = 4 / scale * Math.Max(1, Math.Round(scale));
-        var thickness = 1 / scale * Math.Max(1, Math.Round(scale));
-        for (var y = bounds.Height - thickness; y > -thickness; y -= step)
-            context.FillRectangle(line, new Rect(0, y, bounds.Width, thickness));
     }
 }

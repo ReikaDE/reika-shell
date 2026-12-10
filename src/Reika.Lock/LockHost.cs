@@ -42,6 +42,9 @@ static class LockHost
     static readonly TimeSpan Confirmation = TimeSpan.FromSeconds(10);
     static Timer? _watchdog;
     static bool _confirmed;
+    static Logins? _logins;
+    static string? _systemBus;
+    static string _session = "reika-session";
 
     public static async Task StartAsync(string[] args)
     {
@@ -54,11 +57,17 @@ static class LockHost
             Exit(1);
             return;
         }
+        _systemBus = Program.Option(args, "--power-bus");
+        _session = Program.Option(args, "--session-command") ?? "reika-session";
         var settings = LoadSettings();
         var account = Account.Current();
         _media = new NowPlaying();
         _model = new LockModel(account, Environment.MachineName, settings.Wallpaper, settings.Clock24, _media);
-        _model.Ticked += (_, _) => Tick();
+        _model.Ticked += (_, _) =>
+        {
+            Tick();
+            _prompt?.Power?.SetBar(_model.Battery, _model.Now);
+        };
 
         // A refused lock's surfaces are never configured, and the toolkit
         // waits for that on the UI thread, which then never hears that the
@@ -108,6 +117,7 @@ static class LockHost
     {
         var view = new LockView(output, _model);
         view.Activated += (_, _) => MovePrompt(view);
+        view.PowerRequested += (_, _) => OpenPower(view);
         view.Field.Submitted += (_, _) => Submit(view);
         view.Field.Edited += (_, _) =>
         {
@@ -146,11 +156,20 @@ static class LockHost
     {
         if (!Views.Contains(view))
             return;
-        // The window has the keyboard now: the field takes it.
+        // The window has the keyboard now: the field (or the power prompt) takes it.
         if (_prompt == view)
         {
-            view.Field.Focus();
+            if (view.Power is { } power)
+                power.FocusSelected();
+            else
+                view.Field.Focus();
             return;
+        }
+        // The power prompt stays on its screen: moving away closes it.
+        if (_prompt?.Power is not null)
+        {
+            _prompt.HidePower();
+            Log.Write($"lock: power prompt on {_prompt.OutputName} closed (the prompt moved)");
         }
         _prompt?.SetPrompt(false);
         _prompt = view;
@@ -160,6 +179,75 @@ static class LockHost
         UpdateStatus();
         view.Field.Focus();
         Log.Write($"lock: prompt on {view.OutputName}");
+    }
+
+    /// <summary>
+    /// The bar's power button: the power prompt on this screen, with Sleep,
+    /// Restart, and Shut down, and no countdown (anyone at the keyboard can
+    /// press it). Locking and logging out are not offered here.
+    /// </summary>
+    static async void OpenPower(LockView view)
+    {
+        MovePrompt(view);
+        if (_prompt != view || view.Power is not null || _unlocking)
+            return;
+        var facts = LoginFacts.None;
+        try
+        {
+            facts = await Logins.ReadAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        catch (Exception e)
+        {
+            Log.Write($"lock: logind does not say who is signed in: {e.Message}");
+        }
+        if (_prompt != view || view.Power is not null || _unlocking)
+            return;
+        var prompt = new PowerPrompt(new PowerPromptOptions(
+            [PowerAction.Sleep, PowerAction.Restart, PowerAction.Shutdown],
+            PowerAction.Sleep,
+            Countdown: 0,
+            _model.Account,
+            _model.Host,
+            facts,
+            _model.Clock24));
+        prompt.Chose += (_, a) => Log.Write($"lock: power: chose {a}");
+        prompt.Canceled += (_, _) => ClosePower(view, "canceled");
+        prompt.Confirmed += (_, a) => RunPower(view, prompt, a);
+        prompt.SetBar(_model.Battery, _model.Now);
+        view.ShowPower(prompt);
+        Dispatcher.UIThread.Post(prompt.FocusSelected, DispatcherPriority.Loaded);
+        Log.Write($"lock: power prompt on {view.OutputName}, {facts.Others.Count} other logins");
+    }
+
+    static Logins Logins => _logins ??= new Logins(_systemBus);
+
+    static void ClosePower(LockView view, string why)
+    {
+        if (view.Power is null)
+            return;
+        view.HidePower();
+        Log.Write($"lock: power prompt closed ({why})");
+        if (_prompt == view)
+            view.Field.Focus();
+    }
+
+    static async void RunPower(LockView view, PowerPrompt prompt, PowerAction action)
+    {
+        Log.Write($"lock: power: {action}");
+        try
+        {
+            await PowerActions.RunAsync(action, Logins, _session);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"lock: power: {action} failed: {e.Message}");
+            if (view.Power == prompt)
+                prompt.Failed(e.Message);
+            return;
+        }
+        await Task.Delay(TimeSpan.FromMilliseconds(600));
+        if (view.Power == prompt)
+            ClosePower(view, $"{action} started");
     }
 
     static void Submit(LockView view)
@@ -329,6 +417,7 @@ static class LockHost
         _media?.Dispose();
         _unread?.Dispose();
         _bus?.Dispose();
+        _logins?.Dispose();
         if (_power is { } power)
             _ = power.DisposeAsync();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

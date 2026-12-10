@@ -55,3 +55,5 @@ lock-notifications = { $count ->
     }
 # $percent: the battery's charge.
 lock-battery = { $percent }%
+# The bar's power button, for screen readers and its tooltip.
+lock-power = Power

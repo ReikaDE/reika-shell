@@ -179,9 +179,10 @@ sealed class AppLauncher : UserControl
         }
 
         var power = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 8, 0, 0) };
-        power.Children.Add(PowerButton("LauncherLock", "lock", () => Strings.ShellLauncherLock, ["loginctl", "lock-session"]));
-        power.Children.Add(PowerButton("LauncherLogout", "logout", () => Strings.ShellLauncherLogout, ["reika-session", "logout"]));
-        power.Children.Add(PowerButton("LauncherPower", "power", () => Strings.ShellLauncherShutdown, ["reika-session", "power"]));
+        // Lock locks; the others open the power prompt with their action and its countdown.
+        power.Children.Add(PowerButton("LauncherLock", "lock", () => Strings.ShellLauncherLock, null));
+        power.Children.Add(PowerButton("LauncherLogout", "logout", () => Strings.ShellLauncherLogout, Power.PowerAction.Logout));
+        power.Children.Add(PowerButton("LauncherPower", "power", () => Strings.ShellLauncherShutdown, Power.PowerAction.Shutdown));
         var powerLine = new PixelLine();
         powerLine.Res(PixelLine.BrushProperty, Ui.Brush("line"));
         var bottom = new StackPanel { Children = { powerLine, power } };
@@ -195,7 +196,7 @@ sealed class AppLauncher : UserControl
         return side;
     }
 
-    Button PowerButton(string name, string glyph, Func<string> tip, string[] command)
+    Button PowerButton(string name, string glyph, Func<string> tip, Power.PowerAction? action)
     {
         var button = new Button { Name = name, Classes = { "power" }, Content = new Icon { Glyph = glyph, Size = 16 } };
         button.Res(ThemeProperty, "Reika.Shell.PanelButton");
@@ -203,9 +204,13 @@ sealed class AppLauncher : UserControl
         button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, L.Observe(tip));
         button.Click += (_, _) =>
         {
-            var ok = new Reika.Desktop.Launcher(ShellHost.Apps.Environment).Run(command);
-            _window.Log($"launcher: {string.Join(' ', command)}{(ok ? "" : " failed")}");
+            var output = _window.OutputName;
+            _window.Log($"launcher: {name}");
             _window.CloseLauncher();
+            if (action is { } a)
+                Power.PowerHost.Open(a, output, "the launcher");
+            else
+                Power.PowerHost.Lock("the launcher");
         };
         return button;
     }

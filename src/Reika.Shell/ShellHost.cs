@@ -194,6 +194,8 @@ static class ShellHost
         // After the desktops are known: the first list shows no OSD.
         Audio.ShellAudio.Start(args);
         Power.ShellPower.Start(args);
+        Power.PowerHost.Start(args);
+        Auth.AuthHost.Start(args, Power.PowerHost.Logins);
         Osd.OsdHost.Start(args);
         // Meta, on the screen under the pointer.
         ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
@@ -341,6 +343,7 @@ static class ShellHost
 
     static void Exit(int code)
     {
+        Auth.AuthHost.Stop();
         Osd.OsdHost.Stop();
         Audio.ShellAudio.Stop();
         Power.ShellPower.Stop();

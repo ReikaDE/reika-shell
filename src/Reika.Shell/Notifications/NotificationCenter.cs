@@ -67,14 +67,14 @@ static class NotificationCenter
         Log.Run(Started(server, address), "notifications");
     }
 
-    static UnreadExport? _export;
+    static ShellExport? _export;
 
     static async Task Started(NotificationServer server, string address)
     {
         if (!await server.StartAsync())
             Log.Write("notifications: not started");
         // The lock screen's count.
-        _export = await UnreadExport.StartAsync(address, Unread);
+        _export = await ShellExport.StartAsync(address, Unread);
         if (_export is not null)
         {
             Changed += (_, _) => _export?.Set(Unread);

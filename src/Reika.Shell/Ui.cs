@@ -23,6 +23,13 @@ static class Ui
     /// <summary>A brush resource by its token name (<c>surface-100</c>).</summary>
     public static string Brush(string token) => "Reika.Brush." + Pascal(token);
 
+    /// <summary>Sets where a control goes in a <see cref="DockPanel"/>.</summary>
+    public static T Docked<T>(this T control, Dock dock) where T : Control
+    {
+        DockPanel.SetDock(control, dock);
+        return control;
+    }
+
     /// <summary>A theme resource's current value.</summary>
     public static T? Find<T>(this Control control, string key)
         => control.TryFindResource(key, out var value) && value is T t ? t : default;

@@ -5,9 +5,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace Reika.Lock;
+namespace Reika.Shell;
 
-/// <summary>Small helpers for controls built in code.</summary>
+/// <summary>
+/// Small helpers for controls built in code: the shell's names, in the
+/// shell's namespace, so the shell's files linked here build unchanged.
+/// </summary>
 static class Ui
 {
     /// <summary>Binds a property to a theme resource, so it follows theme switches.</summary>
