@@ -35,11 +35,11 @@ interface IAuthenticator
 }
 
 /// <summary>
-/// PAM, as the service <c>reika-lock</c> (<c>/etc/pam.d/reika-lock</c>,
-/// which includes <c>login</c>'s auth lines): <c>pam_authenticate</c>, then
-/// <c>pam_setcred</c> to refresh credentials (Kerberos tickets), as swaylock
-/// does. The password is handed to the modules in memory that PAM frees,
-/// and is never in a .NET string.
+/// PAM, as the service <c>reika-lock</c> (<c>/usr/lib/pam.d/reika-lock</c>,
+/// which includes <c>login</c>'s auth lines; one in <c>/etc/pam.d</c>
+/// wins): <c>pam_authenticate</c>, then <c>pam_setcred</c> to refresh
+/// credentials (Kerberos tickets), as swaylock does. The password is handed
+/// to the modules in memory that PAM frees, and is never in a .NET string.
 /// </summary>
 sealed unsafe class PamAuthenticator : IAuthenticator
 {
@@ -67,7 +67,7 @@ sealed unsafe class PamAuthenticator : IAuthenticator
 
     /// <summary>
     /// For tests only: the service's file from this folder instead of
-    /// <c>/etc/pam.d</c>. Not reachable from the command line.
+    /// PAM's folders. Not reachable from the command line.
     /// </summary>
     internal PamAuthenticator(string confDir) => _confDir = confDir;
 
