@@ -160,6 +160,7 @@ static class ShellHost
             ReplaceIcons();
         });
         Appearance.Follow();
+        ThemeExport.Start(args);
 
         _watcher = new ConfigWatcher(ShellSettings.Layers);
         _watcher.Changed += (_, _) => Dispatcher.UIThread.Post(Reload);

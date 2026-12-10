@@ -25,11 +25,15 @@ license=(GPL-3.0-or-later MIT)
 # them when it runs, so namcap does not see them.
 # pam: the lock screen checks the password through it.
 depends=(reika-comp reika-session reika-theme reika-fonts
-         glibc fontconfig icu cairo librsvg wayland libxkbcommon mesa libdrm pam)
+         glibc fontconfig icu cairo librsvg wayland libxkbcommon mesa libdrm pam
+         glib2 dconf)
 makedepends=(git just dotnet-sdk clang lld)
 # The tray's tests start a private dbus-daemon.
 checkdepends=(dbus)
+# The theme's export: gsettings (glib2) into dconf; GTK 3's dark theme is
+# Adwaita-dark, which gnome-themes-extra has.
 optdepends=('xdg-utils: opening files on the desktop'
+            'gnome-themes-extra: GTK 3 programs that follow a dark theme'
             'fcitx5: input methods in the launcher'
             'fcitx5-mozc: Japanese input in the launcher')
 # The lock's PAM service, which the administrator may change.

@@ -26,6 +26,14 @@ installed to `/etc/pam.d`). The password panel is on the screen under the
 pointer; the other screens show the clock. It shows what is playing
 (MPRIS) and how many notifications came, never what they say.
 
+The shell exports the theme to other toolkits: when it starts and when
+`[appearance] theme` changes, it sets GSettings' `color-scheme`
+(`prefer-dark` or `prefer-light`), which GTK 4 with libadwaita and Qt (at
+its start) follow through the portal, and `gtk-theme` (`Adwaita-dark` or
+`Adwaita`, only while it is one of those), which GTK 3 follows. Only into
+Reika's own dconf database (`reika-session` sets `DCONF_PROFILE`): without
+it, nothing is written.
+
 The shell is also the session's polkit agent: when a program asks for
 administrator rights (`pkexec`, say), it asks for the password on the
 primary screen and hands it to polkit's own helper through its socket
