@@ -205,4 +205,45 @@ public sealed class LockTests
         Assert.DoesNotContain("lock: unlocking", lines);
         Assert.DoesNotContain(run.CompLines, l => l.Contains("session unlocked", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// Locked by pam_faillock (three wrong passwords a minute ago): the lock
+    /// says for how long, and checks nothing until then, not even the
+    /// right password.
+    /// </summary>
+    [Fact]
+    public async Task FaillocksLockIsShownAndWaitedFor()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        var dir = Directory.CreateTempSubdirectory("reika-faillock-").FullName;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            File.WriteAllBytes(Path.Combine(dir, Environment.UserName), FaillockTests.Tally(
+                ("/dev/tty1", 0x5, now.AddSeconds(-70)),
+                ("/dev/tty1", 0x5, now.AddSeconds(-65)),
+                ("/dev/tty1", 0x5, now.AddSeconds(-60))));
+            var conf = Path.Combine(dir, "faillock.conf");
+            File.WriteAllText(conf, $"dir = {dir}\ndeny = 3\nunlock_time = 600\n");
+            using var run = await LockRun.StartAsync($"""
+                wait 1500
+                {LockRun.LockKeys}
+                wait 8000
+                screenshot {"{shots}"}/faillock.png
+                {LockRun.Type(Password)}
+                key return tap
+                wait 120000
+                """, extra: $"--faillock-conf '{conf}'");
+            await run.WaitFor("faillock's lock", r => r.LockLines.Any(l => l == "lock: faillock: the account is locked for 9 min"));
+            await run.WaitForComp("screenshot written");
+            await Task.Delay(2500, TestContext.Current.CancellationToken);
+            var lines = run.LockLines;
+            Assert.DoesNotContain("lock: checking the password", lines);
+            Assert.DoesNotContain("lock: unlocking", lines);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }

@@ -33,6 +33,19 @@ lock-wrong = Wrong password. { $left ->
 # $seconds: how long until the next try.
 lock-wait = Wrong password. Try again in { $seconds } s.
 lock-error = The password cannot be checked now.
+# From pam_faillock, which locks the account after too many wrong
+# passwords. $left: wrong passwords before it does; $minutes: for how long.
+lock-wrong-faillock = Wrong password. { $left ->
+        [one] One more wrong one locks the account for { $minutes } min.
+       *[other] { $left } more wrong ones lock the account for { $minutes } min.
+    }
+lock-wrong-faillock-forever = Wrong password. { $left ->
+        [one] One more wrong one locks the account until an administrator unlocks it.
+       *[other] { $left } more wrong ones lock the account until an administrator unlocks it.
+    }
+# $minutes: until it unlocks, rounded up.
+lock-locked-out = Too many wrong passwords: the account is locked. Try again in { $minutes } min.
+lock-locked-out-forever = Too many wrong passwords: the account is locked until an administrator unlocks it (faillock --reset).
 
 ## The other screens: the password panel is on the screen with the pointer.
 

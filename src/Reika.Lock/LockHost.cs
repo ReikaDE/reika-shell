@@ -33,6 +33,9 @@ static class LockHost
     static LockView? _prompt;
     static bool _busy, _failed, _error, _unlocking;
     static string? _moduleMessage;
+    // pam_faillock's record of the account; null where it does not count.
+    static string? _faillockConf;
+    static FaillockState? _faillock;
     static NowPlaying? _media;
     static UnreadCount? _unread;
     static PowerService? _power;
@@ -63,6 +66,9 @@ static class LockHost
         var account = Account.Current();
         _media = new NowPlaying();
         _model = new LockModel(account, Environment.MachineName, settings.Wallpaper, settings.Clock24, _media);
+        // Locked already (the lock started again after wrong passwords)?
+        _faillockConf = Authenticators.FaillockConf(args);
+        ReadFaillock();
         _model.Ticked += (_, _) =>
         {
             Tick();
@@ -252,7 +258,7 @@ static class LockHost
 
     static void Submit(LockView view)
     {
-        if (view != _prompt || _busy || _unlocking || Tries.Remaining > TimeSpan.Zero || view.Field.Length == 0)
+        if (view != _prompt || _busy || _unlocking || Wait > TimeSpan.Zero || view.Field.Length == 0)
             return;
         var password = view.Field.Take();
         _busy = true;
@@ -291,6 +297,7 @@ static class LockHost
                 _failed = true;
                 _moduleMessage = outcome.Messages.LastOrDefault();
                 Log.Write($"lock: wrong password ({outcome.Detail}); {Tries.Left} tries left");
+                ReadFaillock();
                 _prompt?.Shake();
                 break;
             default:
@@ -308,13 +315,19 @@ static class LockHost
     {
         if (_prompt is not { } view)
             return;
-        var wait = Tries.Remaining;
+        var own = Tries.Remaining;
+        var locked = FaillockRemaining;
         if (_busy)
             view.SetStatus(Strings.LockVerifying, StatusTone.Busy, enabled: false);
-        else if (wait > TimeSpan.Zero)
-            view.SetStatus(Strings.LockWait((int)Math.Ceiling(wait.TotalSeconds)), StatusTone.Error, enabled: false);
+        else if (locked > TimeSpan.Zero && locked >= own)
+            view.SetStatus(Strings.LockLockedOut((int)Math.Ceiling(locked.TotalMinutes)), StatusTone.Error, enabled: false);
+        else if (own > TimeSpan.Zero)
+            view.SetStatus(Strings.LockWait((int)Math.Ceiling(own.TotalSeconds)), StatusTone.Error, enabled: false);
+        else if (_faillock?.Forever == true)
+            // Tries stay possible: an administrator may unlock it meanwhile.
+            view.SetStatus(Strings.LockLockedOutForever, StatusTone.Error, enabled: true);
         else if (_failed)
-            view.SetStatus(_moduleMessage ?? Strings.LockWrong(Tries.Left), StatusTone.Error, enabled: true);
+            view.SetStatus(_moduleMessage ?? WrongText(), StatusTone.Error, enabled: true);
         else if (_error)
             view.SetStatus(_moduleMessage ?? Strings.LockError, StatusTone.Error, enabled: true);
         else if (view.Field.CapsLock == true)
@@ -323,16 +336,52 @@ static class LockHost
             view.SetStatus(Strings.LockPrompt, StatusTone.Prompt, enabled: true);
     }
 
+    /// <summary>How long until a try is allowed: the lock's own wait, or pam_faillock's lock.</summary>
+    static TimeSpan Wait => FaillockRemaining > Tries.Remaining ? FaillockRemaining : Tries.Remaining;
+
+    static TimeSpan FaillockRemaining
+        => _faillock?.LockedUntil is { } until && until > DateTimeOffset.Now ? until - DateTimeOffset.Now : TimeSpan.Zero;
+
+    /// <summary>A wrong password: the tries left before whichever wait comes first.</summary>
+    static string WrongText()
+    {
+        if (_faillock is { Left: var left } state && left <= Tries.Left)
+        {
+            return state.UnlockTime == TimeSpan.Zero
+                ? Strings.LockWrongFaillockForever(left)
+                : Strings.LockWrongFaillock(left, (int)Math.Ceiling(state.UnlockTime.TotalMinutes));
+        }
+        return Strings.LockWrong(Tries.Left);
+    }
+
+    static void ReadFaillock()
+    {
+        if (_faillockConf is null)
+            return;
+        var before = _faillock;
+        _faillock = Faillock.Read(_model.Account.Login, _faillockConf, DateTimeOffset.Now);
+        if (_faillock == before)
+            return;
+        if (_faillock is { Forever: true })
+            Log.Write("lock: faillock: the account is locked until an administrator unlocks it");
+        else if (_faillock?.LockedUntil is { } until)
+            Log.Write($"lock: faillock: the account is locked for {Math.Ceiling((until - DateTimeOffset.Now).TotalMinutes):0} min");
+        else if (_faillock is { } state)
+            Log.Write($"lock: faillock: {state.Left} tries left");
+    }
+
     static bool _waiting;
 
     /// <summary>Every second: the wait's countdown, and the field again when it ends.</summary>
     static void Tick()
     {
-        var waiting = Tries.Remaining > TimeSpan.Zero;
+        var waiting = Wait > TimeSpan.Zero;
         if (waiting || _waiting)
         {
             if (_waiting && !waiting)
             {
+                // pam_faillock's lock is over by time.
+                ReadFaillock();
                 _failed = false;
                 Log.Write("lock: the wait is over");
             }
@@ -432,7 +481,12 @@ static partial class Authenticators
 {
 #if REIKA_LOCK_TEST
     public static IAuthenticator Make() => new TestAuthenticator();
+
+    /// <summary>The test build reads a faillock.conf only when a test names one.</summary>
+    public static string? FaillockConf(string[] args) => Program.Option(args, "--faillock-conf");
 #else
     public static IAuthenticator Make() => new PamAuthenticator();
+
+    public static string? FaillockConf(string[] args) => Faillock.Conf;
 #endif
 }

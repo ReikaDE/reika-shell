@@ -22,6 +22,10 @@ lock-caps-lock = Caps Lock がオンです
 lock-wrong = パスワードが違います。あと { $left } 回で 30 秒待ちになります。
 lock-wait = パスワードが違います。{ $seconds } 秒後にもう一度お試しください。
 lock-error = 今はパスワードを確認できません。
+lock-wrong-faillock = パスワードが違います。あと { $left } 回間違えると、アカウントが { $minutes } 分間ロックされます。
+lock-wrong-faillock-forever = パスワードが違います。あと { $left } 回間違えると、管理者が解除するまでアカウントがロックされます。
+lock-locked-out = 間違ったパスワードが多すぎるため、アカウントがロックされています。{ $minutes } 分後にもう一度お試しください。
+lock-locked-out-forever = 間違ったパスワードが多すぎるため、管理者が解除するまでアカウントがロックされています（faillock --reset）。
 
 ## The other screens
 
