@@ -17,8 +17,8 @@ sealed record LoginFacts(DateTimeOffset? Since, IReadOnlyList<string> Others)
 /// logind, for the power prompt: this user's display session (the shell
 /// and the lock run in the user's manager, outside it), when it started,
 /// who else is signed in, and the session's lock and sleep. One connection
-/// to the system bus, made on first use; <c>--power-bus</c> picks another
-/// bus (tests).
+/// to the system bus, made on first use and made again when the bus closed
+/// it; <c>--power-bus</c> picks another bus (tests).
 /// </summary>
 sealed class Logins(string? address) : IDisposable
 {
@@ -48,8 +48,35 @@ sealed class Logins(string? address) : IDisposable
         return connection;
     }
 
+    /// <summary>
+    /// Runs a call on the connection; when the bus closed it, on a new one,
+    /// so one closed connection does not leave Lock and Sleep failing until
+    /// the shell restarts.
+    /// </summary>
+    async Task<T> OnBusAsync<T>(Func<DBusConnection, Task<T>> call)
+    {
+        var connection = await ConnectionAsync();
+        try
+        {
+            return await call(connection);
+        }
+        catch (DBusConnectionClosedException)
+        {
+            if (Interlocked.CompareExchange(ref _connection, null, connection) == connection)
+                connection.Dispose();
+            return await call(await ConnectionAsync());
+        }
+    }
+
+    async Task OnBusAsync(Func<DBusConnection, Task> call) =>
+        await OnBusAsync<bool>(async connection =>
+        {
+            await call(connection);
+            return true;
+        });
+
     /// <summary>The user's display session: its id and object path.</summary>
-    async Task<(string Id, string Path)> DisplayAsync(DBusConnection connection)
+    static async Task<(string Id, string Path)> DisplayAsync(DBusConnection connection)
     {
         var display = await GetAsync(connection, "/org/freedesktop/login1/user/self", "org.freedesktop.login1.User", "Display");
         var id = display.GetItem(0).GetString();
@@ -72,12 +99,13 @@ sealed class Logins(string? address) : IDisposable
     }
 
     /// <summary>The id of the user's display session (this login's).</summary>
-    public async Task<string> DisplaySessionIdAsync() => (await DisplayAsync(await ConnectionAsync())).Id;
+    public async Task<string> DisplaySessionIdAsync() => (await OnBusAsync(DisplayAsync)).Id;
 
     /// <summary>When this login started, and who else is signed in.</summary>
-    public async Task<LoginFacts> ReadAsync()
+    public Task<LoginFacts> ReadAsync() => OnBusAsync(ReadAsync);
+
+    static async Task<LoginFacts> ReadAsync(DBusConnection connection)
     {
-        var connection = await ConnectionAsync();
         var (_, path) = await DisplayAsync(connection);
         var stamp = (await GetAsync(connection, path, "org.freedesktop.login1.Session", "Timestamp")).GetUInt64();
         DateTimeOffset? since = stamp == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds((long)(stamp / 1000));
@@ -129,9 +157,11 @@ sealed class Logins(string? address) : IDisposable
     /// Takes logind's <c>handle-power-key</c> block inhibitor: logind leaves
     /// the key to the holder until the handle is closed (or the holder ends).
     /// </summary>
-    public async Task<Microsoft.Win32.SafeHandles.SafeFileHandle> InhibitPowerKeyAsync(string why)
+    public Task<Microsoft.Win32.SafeHandles.SafeFileHandle> InhibitPowerKeyAsync(string why) =>
+        OnBusAsync(connection => InhibitPowerKeyAsync(connection, why));
+
+    static async Task<Microsoft.Win32.SafeHandles.SafeFileHandle> InhibitPowerKeyAsync(DBusConnection connection, string why)
     {
-        var connection = await ConnectionAsync();
         MessageBuffer message;
         using (var writer = connection.GetMessageWriter())
         {
@@ -148,26 +178,40 @@ sealed class Logins(string? address) : IDisposable
     }
 
     /// <summary>Locks this login, as <c>loginctl lock-session</c> does: the session's lock program locks.</summary>
-    public async Task LockAsync()
+    public Task LockAsync() => OnBusAsync(async connection =>
     {
-        var connection = await ConnectionAsync();
         var (id, _) = await DisplayAsync(connection);
-        await CallAsync(connection, "LockSession", "s", w => w.WriteString(id));
-    }
+        await CallAsync(connection, "LockSession", id);
+    });
 
     /// <summary>
     /// Sleep. logind's own checks count (block inhibitors, other users),
     /// and the session locks first (<c>reika-session idle</c> holds the delay).
     /// </summary>
-    public async Task SuspendAsync() => await CallAsync(await ConnectionAsync(), "Suspend", "b", w => w.WriteBool(true));
+    public Task SuspendAsync() => OnBusAsync(connection => CallAsync(connection, "Suspend", true));
 
-    static async Task CallAsync(DBusConnection connection, string member, string signature, Action<MessageWriter> write)
+    /// <summary>A call to logind's manager with one argument, a string or a bool.</summary>
+    /// <remarks>
+    /// Written here, not by a callback: MessageWriter is a struct, and a
+    /// copy's writes leave the message malformed, so the bus closes the
+    /// connection (Lock from the launcher failed so on a laptop).
+    /// </remarks>
+    static async Task CallAsync(DBusConnection connection, string member, object argument)
     {
         MessageBuffer message;
         using (var writer = connection.GetMessageWriter())
         {
+            var signature = argument switch
+            {
+                string => "s",
+                bool => "b",
+                _ => throw new ArgumentException($"no D-Bus type for {argument.GetType()}", nameof(argument)),
+            };
             writer.WriteMethodCallHeader(Logind, ManagerPath, Manager, member, signature, MessageFlags.AllowInteractiveAuthorization);
-            write(writer);
+            if (argument is string text)
+                writer.WriteString(text);
+            else
+                writer.WriteBool((bool)argument);
             message = writer.CreateMessage();
         }
         await connection.CallMethodAsync(message);
