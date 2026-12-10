@@ -42,6 +42,9 @@ static class ShellHost
     /// <summary>File types, for the desktop's icons.</summary>
     public static Desktop.Mime Mime { get; private set; } = null!;
 
+    // Kept for the shell's life.
+    static ApplicationsWatcher? _applications;
+
     /// <summary>Raised after <see cref="Icons"/> was replaced.</summary>
     public static event EventHandler? IconsChanged;
 
@@ -152,6 +155,21 @@ static class ShellHost
         Apps = Applications.Load(environment);
         Mime = Desktop.Mime.Load(environment.AllDataDirs);
         Icons = new Icons(new IconLookup(environment, Settings.IconTheme, Appearance.Current.Dark));
+        // Programs installed or removed while the shell runs: the launcher
+        // reads Apps each time it opens. Their icons may be new too.
+        _applications = new ApplicationsWatcher(environment, () =>
+        {
+            // Read here, off the UI thread; swapped there.
+            var apps = Applications.Load(environment);
+            var mime = Desktop.Mime.Load(environment.AllDataDirs);
+            Dispatcher.UIThread.Post(() =>
+            {
+                Apps = apps;
+                Mime = mime;
+                Log.Write($"applications: read again, {apps.All.Count}");
+                ReplaceIcons();
+            });
+        });
         // The theme can change while the shell runs; the event comes on the
         // watcher's thread.
         Appearance.Changed += (_, theme) => Dispatcher.UIThread.Post(() =>
