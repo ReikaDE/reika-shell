@@ -127,8 +127,9 @@ public sealed class AuthTests
                 await WaitFor(output, shell, l => l == "auth: closed (three wrong passwords)");
 
                 // polkit cancels: the prompt goes, and the request is answered.
+                // The third prompt: the first two asked on the same screen.
                 var third = Begin(standIns, authority.Agent!, "cookie-3");
-                await WaitFor(output, shell, l => l == "auth: asking on HEADLESS-1: org.reika.test.act");
+                await WaitFor(output, shell, l => l == "auth: asking on HEADLESS-1: org.reika.test.act", count: 3);
                 await Cancel(standIns, authority.Agent!, "cookie-3");
                 var canceled = await Assert.ThrowsAsync<DBusErrorReplyException>(() => third);
                 Assert.Equal(PolkitAgent.CancelledError, canceled.ErrorName);
@@ -206,15 +207,17 @@ public sealed class AuthTests
         await connection.CallMethodAsync(message);
     }
 
-    static async Task<string> WaitFor(List<string> output, Process process, Func<string, bool> match)
+    /// <summary>Waits until the shell has said a matching line this many times, and returns the last.</summary>
+    static async Task<string> WaitFor(List<string> output, Process process, Func<string, bool> match, int count = 1)
     {
         var deadline = Stopwatch.StartNew();
         while (true)
         {
             lock (output)
             {
-                if (output.FirstOrDefault(match) is { } found)
-                    return found;
+                var found = output.Where(match).Take(count).ToList();
+                if (found.Count == count)
+                    return found[^1];
             }
             if (process.HasExited || deadline.Elapsed > Patience)
             {
