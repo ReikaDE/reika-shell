@@ -15,9 +15,11 @@ namespace Reika.Shell;
 /// which the <c>gtk</c> portal serves as <c>org.freedesktop.appearance
 /// color-scheme</c> (GTK 4 and libadwaita, Qt 6 with its portal theme,
 /// Chromium and Electron, Firefox);</item>
-/// <item><c>gtk-theme</c>, <c>Adwaita</c> or <c>Adwaita-dark</c>, which GTK 3
-/// follows on Wayland (it does not read <c>color-scheme</c>), but only when
-/// it is one of those two: a GTK theme the user chose stays.</item>
+/// <item><c>gtk-theme</c>, which GTK 3, and GTK 4 without libadwaita, follow
+/// (they do not read <c>color-scheme</c>): <c>Adwaita</c> or
+/// <c>Adwaita-dark</c>, or a theme the user chose and its own dark variant
+/// when both are installed (<c>Breeze</c> and <c>Breeze-Dark</c>). A theme
+/// without one stays.</item>
 /// </list>
 /// Only into Reika's own dconf database: the session's <c>DCONF_PROFILE</c>
 /// must write to another database than the user's, which other desktops
@@ -77,13 +79,42 @@ static class ThemeExport
         return name.Length == 0 || name == "user" ? null : name;
     }
 
-    /// <summary>GTK 3's theme for this choice; null to leave the current one (one the user chose).</summary>
-    internal static string? GtkTheme(string current, bool dark)
+    /// <summary>GTK's theme for this choice; null to leave the current one.</summary>
+    /// <param name="current">The theme now.</param>
+    /// <param name="dark">Whether Reika's theme is dark.</param>
+    /// <param name="installed">Whether a theme of this name is installed (Adwaita's are built in).</param>
+    internal static string? GtkTheme(string current, bool dark, Func<string, bool> installed)
     {
-        if (current is not ("Adwaita" or "Adwaita-dark" or ""))
-            return null;
-        var wanted = dark ? "Adwaita-dark" : "Adwaita";
+        string? wanted;
+        if (current is "Adwaita" or "Adwaita-dark" or "")
+            wanted = dark ? "Adwaita-dark" : "Adwaita";
+        else
+        {
+            // A theme and its dark variant, named NAME and NAME-Dark (or -dark).
+            var light = current;
+            foreach (var suffix in (string[])["-Dark", "-dark"])
+                if (current.EndsWith(suffix, StringComparison.Ordinal) && installed(current[..^suffix.Length]))
+                    light = current[..^suffix.Length];
+            var darker = new[] { light + "-Dark", light + "-dark" }.FirstOrDefault(installed);
+            if (darker is null || !installed(light))
+                return null;
+            wanted = dark ? darker : light;
+        }
         return current == wanted ? null : wanted;
+    }
+
+    /// <summary>Whether a GTK theme is installed where GTK looks: ~/.themes, and <c>themes</c> in the data folders.</summary>
+    static bool Installed(string name)
+    {
+        if (name.Length == 0 || name.Contains('/', StringComparison.Ordinal) || name is "." or "..")
+            return false;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } h ? h : Path.Combine(home, ".local/share");
+        var dataDirs = (Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } d ? d : "/usr/local/share:/usr/share")
+            .Split(':', StringSplitOptions.RemoveEmptyEntries);
+        return new[] { Path.Combine(home, ".themes"), Path.Combine(dataHome, "themes") }
+            .Concat(dataDirs.Select(dir => Path.Combine(dir, "themes")))
+            .Any(dir => Directory.Exists(Path.Combine(dir, name, "gtk-3.0")) || Directory.Exists(Path.Combine(dir, name, "gtk-4.0")));
     }
 
     static void Export(bool dark)
@@ -107,12 +138,12 @@ static class ThemeExport
                 said.Add($"color-scheme {scheme}");
             }
             var current = Unquote(await GSettingsAsync("get", Schema, "gtk-theme"));
-            if (GtkTheme(current, dark) is { } theme)
+            if (GtkTheme(current, dark, Installed) is { } theme)
             {
                 await GSettingsAsync("set", Schema, "gtk-theme", theme);
                 said.Add($"gtk-theme {theme}");
             }
-            else if (current is not ("Adwaita" or "Adwaita-dark" or ""))
+            else if (current is not ("Adwaita" or "Adwaita-dark" or "") && GtkTheme(current, !dark, Installed) is null)
             {
                 said.Add($"gtk-theme {current} kept");
             }

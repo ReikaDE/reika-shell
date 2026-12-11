@@ -50,13 +50,27 @@ public sealed class ThemeExportTests
     }
 
     [Fact]
-    public void GtkThreesThemeChangesOnlyBetweenAdwaitas()
+    public void GtksThemeChangesBetweenAThemeAndItsDarkVariant()
     {
-        Assert.Equal("Adwaita-dark", ThemeExport.GtkTheme("Adwaita", dark: true));
-        Assert.Equal("Adwaita", ThemeExport.GtkTheme("Adwaita-dark", dark: false));
-        Assert.Null(ThemeExport.GtkTheme("Adwaita-dark", dark: true));
-        Assert.Null(ThemeExport.GtkTheme("Breeze", dark: true));
-        Assert.Null(ThemeExport.GtkTheme("Breeze", dark: false));
+        string[] themes = ["Breeze", "Breeze-Dark", "Arc", "Arc-dark", "Lonely", "Orphan-Dark"];
+        bool Installed(string name) => themes.Contains(name);
+
+        Assert.Equal("Adwaita-dark", ThemeExport.GtkTheme("Adwaita", dark: true, Installed));
+        Assert.Equal("Adwaita", ThemeExport.GtkTheme("Adwaita-dark", dark: false, Installed));
+        Assert.Null(ThemeExport.GtkTheme("Adwaita-dark", dark: true, Installed));
+        Assert.Equal("Adwaita-dark", ThemeExport.GtkTheme("", dark: true, Installed));
+
+        // A theme the user chose, with its dark variant installed: as Plasma's Breeze.
+        Assert.Equal("Breeze-Dark", ThemeExport.GtkTheme("Breeze", dark: true, Installed));
+        Assert.Equal("Breeze", ThemeExport.GtkTheme("Breeze-Dark", dark: false, Installed));
+        Assert.Null(ThemeExport.GtkTheme("Breeze", dark: false, Installed));
+        Assert.Equal("Arc-dark", ThemeExport.GtkTheme("Arc", dark: true, Installed));
+        Assert.Equal("Arc", ThemeExport.GtkTheme("Arc-dark", dark: false, Installed));
+
+        // Without a pair, it stays.
+        Assert.Null(ThemeExport.GtkTheme("Lonely", dark: true, Installed));
+        Assert.Null(ThemeExport.GtkTheme("Orphan-Dark", dark: false, Installed));
+        Assert.Null(ThemeExport.GtkTheme("Missing", dark: true, Installed));
     }
 
     [Fact]
@@ -107,11 +121,11 @@ public sealed class ThemeExportTests
             Assert.Equal("'prefer-light'", GSettings(bus.Address, config, run, profile, "get", "color-scheme"));
             Assert.Equal("'Adwaita'", GSettings(bus.Address, config, run, profile, "get", "gtk-theme"));
 
-            // A GTK theme of the user's own stays.
-            GSettings(bus.Address, config, run, profile, "set", "gtk-theme", "Breeze");
+            // A GTK theme of the user's own without a dark variant stays.
+            GSettings(bus.Address, config, run, profile, "set", "gtk-theme", "Reika-Test-Without-Variant");
             File.WriteAllText(Path.Combine(config, "reika", "comp", "config.toml"), Settings("night"));
-            await WaitFor(output, shell, l => l == "theme: dark: color-scheme prefer-dark, gtk-theme Breeze kept");
-            Assert.Equal("'Breeze'", GSettings(bus.Address, config, run, profile, "get", "gtk-theme"));
+            await WaitFor(output, shell, l => l == "theme: dark: color-scheme prefer-dark, gtk-theme Reika-Test-Without-Variant kept");
+            Assert.Equal("'Reika-Test-Without-Variant'", GSettings(bus.Address, config, run, profile, "get", "gtk-theme"));
 
             // Only Reika's database was written.
             Assert.True(File.Exists(Path.Combine(config, "dconf", "reika")));
