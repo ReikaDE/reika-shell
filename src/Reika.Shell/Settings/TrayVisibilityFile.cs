@@ -24,12 +24,13 @@ static class TrayVisibilityFile
 
     /// <summary>Saves it in the user's layer (the last one).</summary>
     /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="ConfigException">The file has a mistake, so it is left as it is.</exception>
     public static void Save(ConfigLayers layers, string id, TrayVisibility visibility)
         => SettingsFile.Save(layers, Section, id, Value(visibility));
 
     /// <summary>The file's text with the item's line set.</summary>
     public static string With(string text, string id, TrayVisibility visibility)
-        => SettingsFile.With(text, Section, id, Value(visibility));
+        => ConfigEditor.With(text, Section, id, Value(visibility));
 
-    static string Value(TrayVisibility visibility) => $"\"{Name(visibility)}\"";
+    static string Value(TrayVisibility visibility) => ConfigEditor.String(Name(visibility));
 }

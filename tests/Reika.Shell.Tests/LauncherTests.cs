@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Globalization;
+using Reika.Config;
 using Reika.Desktop;
 using Reika.Shell.Launcher;
 using Reika.Shell.Settings;
@@ -153,7 +154,7 @@ public sealed class LauncherTests
             icons = false
 
             """;
-        var changed = SettingsFile.With(text, "launcher", "favorites", SettingsFile.Array(["b].desktop", "c \"d\".desktop"]));
+        var changed = ConfigEditor.With(text, "launcher", "favorites", ConfigEditor.Array(["b].desktop", "c \"d\".desktop"]));
         Assert.Equal("""
             version = 1
             [launcher]
@@ -166,8 +167,8 @@ public sealed class LauncherTests
 
             """, changed);
         // A file without the section gets it at the end.
-        Assert.Equal("version = 1\n\n[launcher]\nfavorites = []\n", SettingsFile.With("", "launcher", "favorites", SettingsFile.Array([])));
+        Assert.Equal("version = 1\n\n[launcher]\nfavorites = []\n", ConfigEditor.With("", "launcher", "favorites", ConfigEditor.Array([])));
         Assert.Equal("version = 1\n[desktop]\nicons = false\nfavorites = [\"x\"]\n",
-            SettingsFile.With("version = 1\n[desktop]\nicons = false\n", "desktop", "favorites", SettingsFile.Array(["x"])));
+            ConfigEditor.With("version = 1\n[desktop]\nicons = false\n", "desktop", "favorites", ConfigEditor.Array(["x"])));
     }
 }

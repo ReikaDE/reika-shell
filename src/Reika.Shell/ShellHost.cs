@@ -69,11 +69,7 @@ static class ShellHost
         {
             TrayVisibilityFile.Save(ShellSettings.Layers, id, visibility);
         }
-        catch (IOException e)
-        {
-            Log.Write($"settings: saving: {e.Message}");
-        }
-        catch (UnauthorizedAccessException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ConfigException)
         {
             Log.Write($"settings: saving: {e.Message}");
         }
@@ -92,9 +88,9 @@ static class ShellHost
         Log.Write($"settings: favorites {string.Join(", ", favorites)}");
         try
         {
-            SettingsFile.Save(ShellSettings.Layers, "launcher", "favorites", SettingsFile.Array(favorites));
+            SettingsFile.Save(ShellSettings.Layers, "launcher", "favorites", ConfigEditor.Array(favorites));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ConfigException)
         {
             Log.Write($"settings: saving: {e.Message}");
         }
