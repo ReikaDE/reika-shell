@@ -46,6 +46,8 @@ public sealed class SettingsTests : IDisposable
             [clock]
             24-hour = false
             world-clocks = ["Asia/Tokyo"]
+            [titlebar]
+            buttons = "minimize,close"
             [tray.visibility]
             sync = "shown"
             "org.example.Chat" = "disabled"
@@ -60,6 +62,7 @@ public sealed class SettingsTests : IDisposable
         Assert.True(s.AutoHide);
         Assert.False(s.Clock24);
         Assert.Equal(["Asia/Tokyo"], s.WorldClocks);
+        Assert.Equal("minimize,close", s.TitleButtons);
         Assert.Equal(TrayVisibility.Shown, s.TrayVisibilityOf("sync"));
         Assert.Equal(TrayVisibility.Disabled, s.TrayVisibilityOf("org.example.Chat"));
         Assert.Equal(TrayVisibility.Auto, s.TrayVisibilityOf("other"));
@@ -74,15 +77,35 @@ public sealed class SettingsTests : IDisposable
             [panel]
             edge = "middle"
             thickness = 200
+            [titlebar]
+            buttons = "close,close"
             [tray.visibility]
             sync = "loud"
             """, problems);
+        Assert.Equal("minimize,maximize,close", s.TitleButtons);
+        Assert.Contains(problems, p => p.StartsWith("titlebar.buttons: \"close,close\"", StringComparison.Ordinal));
         Assert.Equal(PanelEdge.Bottom, s.Edge);
         Assert.Equal(44, s.Thickness);
         Assert.Equal(TrayVisibility.Auto, s.TrayVisibilityOf("sync"));
         Assert.Contains(problems, p => p.StartsWith("panel.edge: \"middle\"", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.StartsWith("panel.thickness: 200", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.StartsWith("tray.visibility.sync: \"loud\"", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("minimize,maximize,close", true)]
+    [InlineData("close", true)]
+    [InlineData("maximize,close", true)]
+    [InlineData("close,minimize", true)]
+    [InlineData("", false)]
+    [InlineData("menu:close", false)]
+    [InlineData("minimize,,close", false)]
+    [InlineData("minimize,minimize", false)]
+    public void TitleButtonsAreSomeOfThree(string buttons, bool valid)
+    {
+        Assert.Equal(valid, ShellSettings.ValidTitleButtons(buttons));
+        if (valid)
+            Assert.Equal(":" + buttons, ThemeExport.ButtonLayout(buttons));
     }
 
     [Fact]

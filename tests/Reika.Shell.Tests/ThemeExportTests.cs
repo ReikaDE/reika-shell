@@ -114,6 +114,14 @@ public sealed class ThemeExportTests
             await WaitFor(output, shell, l => l == "theme: exported to dconf's reika database");
             await WaitFor(output, shell, l => l == "theme: dark: color-scheme prefer-dark, gtk-theme Adwaita-dark");
             Assert.Equal("'prefer-dark'", GSettings(bus.Address, config, run, profile, "get", "color-scheme"));
+            await WaitFor(output, shell, l => l == "title buttons: :minimize,maximize,close");
+            Assert.Equal("':minimize,maximize,close'", GSettings(bus.Address, config, run, profile, "get", WindowSchema, "button-layout"));
+
+            // The title buttons follow the shell's file.
+            Directory.CreateDirectory(Path.Combine(config, "reika", "shell"));
+            File.WriteAllText(Path.Combine(config, "reika", "shell", "shell.toml"), "version = 1\n[titlebar]\nbuttons = \"close\"\n");
+            await WaitFor(output, shell, l => l == "title buttons: :close");
+            Assert.Equal("':close'", GSettings(bus.Address, config, run, profile, "get", WindowSchema, "button-layout"));
 
             // A change of the setting while the shell runs.
             File.WriteAllText(Path.Combine(config, "reika", "comp", "config.toml"), Settings("smog"));
@@ -166,7 +174,17 @@ public sealed class ThemeExportTests
         return process;
     }
 
+    const string WindowSchema = "org.gnome.desktop.wm.preferences";
+
+    /// <summary>gsettings on the private bus: VERB KEY [VALUE] of the interface schema, or VERB SCHEMA KEY of another.</summary>
     static string GSettings(string bus, string config, string run, string profile, params string[] words)
+    {
+        if (words[1].StartsWith("org.", StringComparison.Ordinal))
+            return GSettingsOf(bus, config, run, profile, words[1], [words[0], .. words[2..]]);
+        return GSettingsOf(bus, config, run, profile, "org.gnome.desktop.interface", words);
+    }
+
+    static string GSettingsOf(string bus, string config, string run, string profile, string schema, string[] words)
     {
         var start = new ProcessStartInfo("/usr/bin/gsettings")
         {
@@ -175,7 +193,7 @@ public sealed class ThemeExportTests
             RedirectStandardError = true,
         };
         start.ArgumentList.Add(words[0]);
-        start.ArgumentList.Add("org.gnome.desktop.interface");
+        start.ArgumentList.Add(schema);
         foreach (var word in words[1..])
             start.ArgumentList.Add(word);
         Isolate(start, bus, config, run, profile);

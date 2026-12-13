@@ -33,7 +33,10 @@ The shell exports the theme to other toolkits: when it starts and when
 its start) follow through the portal, and `gtk-theme`, which GTK 3 and
 GTK 4 without libadwaita follow: `Adwaita-dark` or `Adwaita`, or a theme
 you chose and its own dark variant when both are installed (`Breeze` and
-`Breeze-Dark`); a theme without one stays. Only into
+`Breeze-Dark`); a theme without one stays. It also sets
+`org.gnome.desktop.wm.preferences button-layout` from `[titlebar] buttons`
+(`:minimize,maximize,close` by default), the buttons GTK programs, and
+Chromium and Electron ones, show in the title bars they draw. Only into
 Reika's own dconf database (`reika-session` sets `DCONF_PROFILE`): without
 it, nothing is written.
 

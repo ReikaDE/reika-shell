@@ -105,6 +105,15 @@ public sealed record ShellSettings
     /// <summary>The icon theme.</summary>
     public string IconTheme { get; init; } = "breeze";
 
+    /// <summary>
+    /// The title bar buttons of programs that draw their own, in order:
+    /// some of <c>minimize</c>, <c>maximize</c>, and <c>close</c>, with commas.
+    /// </summary>
+    public string TitleButtons { get; init; } = DefaultTitleButtons;
+
+    /// <summary>Reika's own title bars' buttons.</summary>
+    public const string DefaultTitleButtons = "minimize,maximize,close";
+
     /// <summary>Tray items' places by ID; missing ones are <see cref="TrayVisibility.Auto"/>.</summary>
     public IReadOnlyDictionary<string, TrayVisibility> TrayVisibility { get; init; } = new Dictionary<string, TrayVisibility>();
 
@@ -157,6 +166,12 @@ public sealed record ShellSettings
             problem?.Invoke($"panel.thickness: {thickness} is not from 32 to 64");
             thickness = 44;
         }
+        var buttons = s.Get<string>("titlebar.buttons");
+        if (!ValidTitleButtons(buttons))
+        {
+            problem?.Invoke($"titlebar.buttons: \"{buttons}\" is not minimize, maximize, and close, each at most once, with commas");
+            buttons = DefaultTitleButtons;
+        }
         var visibility = new Dictionary<string, TrayVisibility>(StringComparer.Ordinal);
         if (s.TryGet<TomlTable>("tray.visibility", out var table))
         {
@@ -191,8 +206,16 @@ public sealed record ShellSettings
             Wallpaper = s.Get<string>("desktop.wallpaper"),
             DesktopIcons = s.Get<bool>("desktop.icons"),
             IconTheme = s.Get<string>("icons.theme"),
+            TitleButtons = buttons,
             TrayVisibility = visibility,
         };
+    }
+
+    /// <summary>Whether title buttons are some of minimize, maximize, and close, each at most once, with commas.</summary>
+    public static bool ValidTitleButtons(string buttons)
+    {
+        var names = buttons.Split(',');
+        return names.All(n => n is "minimize" or "maximize" or "close") && names.Distinct().Count() == names.Length;
     }
 
     /// <inheritdoc />
@@ -201,7 +224,7 @@ public sealed record ShellSettings
             && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
             && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks)
             && Favorites.SequenceEqual(other.Favorites) && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
-            && IconTheme == other.IconTheme && TrayVisibility.Count == other.TrayVisibility.Count
+            && IconTheme == other.IconTheme && TitleButtons == other.TitleButtons && TrayVisibility.Count == other.TrayVisibility.Count
             && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);
 
     /// <inheritdoc />

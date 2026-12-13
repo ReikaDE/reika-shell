@@ -21,6 +21,11 @@ namespace Reika.Shell;
 /// when both are installed (<c>Breeze</c> and <c>Breeze-Dark</c>). A theme
 /// without one stays.</item>
 /// </list>
+/// It also gives <c>[titlebar] buttons</c> to
+/// <c>org.gnome.desktop.wm.preferences button-layout</c> (as
+/// <c>:minimize,maximize,close</c>), when the shell starts and when the
+/// setting changes: GTK 3 and 4 read it as <c>gtk-decoration-layout</c>,
+/// directly or through the portal, and Chromium and Electron take GTK's.
 /// Only into Reika's own dconf database: the session's <c>DCONF_PROFILE</c>
 /// must write to another database than the user's, which other desktops
 /// read; otherwise nothing is written.
@@ -33,11 +38,13 @@ namespace Reika.Shell;
 static class ThemeExport
 {
     const string Schema = "org.gnome.desktop.interface";
+    const string WindowSchema = "org.gnome.desktop.wm.preferences";
 
     static readonly SemaphoreSlim Gate = new(1, 1);
     static string? _profile;
     static string? _bus;
     static bool? _exported;
+    static string? _buttonsExported;
 
     public static void Start(string[] args)
     {
@@ -53,6 +60,44 @@ static class ThemeExport
         Log.Write($"theme: exported to dconf's {database} database");
         Appearance.Changed += (_, theme) => Export(theme.Dark);
         Export(Appearance.Current.Dark);
+        ShellHost.SettingsChanged += (_, _) => ExportButtons(ShellHost.Settings.TitleButtons);
+        ExportButtons(ShellHost.Settings.TitleButtons);
+    }
+
+    /// <summary>GTK's button layout for these title buttons: all on the right.</summary>
+    internal static string ButtonLayout(string buttons) => ":" + buttons;
+
+    static void ExportButtons(string buttons)
+    {
+        if (_buttonsExported == buttons)
+            return;
+        _buttonsExported = buttons;
+        Log.Run(ExportButtonsAsync(buttons), "theme");
+    }
+
+    static async Task ExportButtonsAsync(string buttons)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            var layout = ButtonLayout(buttons);
+            if (Unquote(await GSettingsAsync("get", WindowSchema, "button-layout")) == layout)
+            {
+                Log.Write($"title buttons: {layout}: nothing to change");
+                return;
+            }
+            await GSettingsAsync("set", WindowSchema, "button-layout", $"'{layout}'");
+            Log.Write($"title buttons: {layout}");
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
+        {
+            Log.Write($"title buttons: not exported: {e.Message}");
+            _buttonsExported = null;
+        }
+        finally
+        {
+            Gate.Release();
+        }
     }
 
     /// <summary>The database a dconf profile writes to; null for the user's own, or none.</summary>

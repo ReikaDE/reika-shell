@@ -62,6 +62,14 @@ icons = true
 # its dark variant first (breeze-dark for breeze).
 theme = "breeze"
 
+[titlebar]
+# The buttons at the right end of the title bars that programs draw
+# themselves (GTK programs, and Chromium and Electron ones), in order:
+# "minimize,maximize,close", "minimize,close", "maximize,close", or
+# "close". The shell gives them to GSettings' button-layout, which these
+# programs follow.
+buttons = "minimize,maximize,close"
+
 # The tray's items from other programs, by their ID: "auto" (in the panel
 # while active or asking for attention), "shown", "hidden" (in the overflow
 # popup), or "disabled". The overflow popup's settings write this table.
