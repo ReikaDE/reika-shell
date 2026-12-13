@@ -50,6 +50,19 @@ public enum Grouping
     Never,
 }
 
+/// <summary>What the power key does.</summary>
+public enum PowerKey
+{
+    /// <summary>Opens the power prompt.</summary>
+    Prompt,
+    /// <summary>Sleeps.</summary>
+    Sleep,
+    /// <summary>Logs out, then shuts down.</summary>
+    Shutdown,
+    /// <summary>Nothing.</summary>
+    Nothing,
+}
+
 /// <summary>A tray item's place.</summary>
 public enum TrayVisibility
 {
@@ -113,6 +126,9 @@ public sealed record ShellSettings
 
     /// <summary>Reika's own title bars' buttons.</summary>
     public const string DefaultTitleButtons = "minimize,maximize,close";
+
+    /// <summary>What the power key does.</summary>
+    public PowerKey PowerKey { get; init; } = PowerKey.Prompt;
 
     /// <summary>Tray items' places by ID; missing ones are <see cref="TrayVisibility.Auto"/>.</summary>
     public IReadOnlyDictionary<string, TrayVisibility> TrayVisibility { get; init; } = new Dictionary<string, TrayVisibility>();
@@ -207,6 +223,7 @@ public sealed record ShellSettings
             DesktopIcons = s.Get<bool>("desktop.icons"),
             IconTheme = s.Get<string>("icons.theme"),
             TitleButtons = buttons,
+            PowerKey = Choice("power.key", PowerKey.Prompt, ("prompt", PowerKey.Prompt), ("sleep", PowerKey.Sleep), ("shutdown", PowerKey.Shutdown), ("nothing", PowerKey.Nothing)),
             TrayVisibility = visibility,
         };
     }
@@ -224,7 +241,7 @@ public sealed record ShellSettings
             && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
             && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks)
             && Favorites.SequenceEqual(other.Favorites) && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
-            && IconTheme == other.IconTheme && TitleButtons == other.TitleButtons && TrayVisibility.Count == other.TrayVisibility.Count
+            && IconTheme == other.IconTheme && TitleButtons == other.TitleButtons && PowerKey == other.PowerKey && TrayVisibility.Count == other.TrayVisibility.Count
             && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);
 
     /// <inheritdoc />

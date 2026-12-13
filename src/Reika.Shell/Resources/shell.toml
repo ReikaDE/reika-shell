@@ -70,6 +70,13 @@ theme = "breeze"
 # programs follow.
 buttons = "minimize,maximize,close"
 
+[power]
+# What the power key does: "prompt" (the power prompt, to lock, sleep, log
+# out, restart, or shut down), "sleep", "shutdown" (logging out first, so
+# programs can ask about unsaved work), or "nothing". Only while the shell
+# runs; without it, the key is logind's.
+key = "prompt"
+
 # The tray's items from other programs, by their ID: "auto" (in the panel
 # while active or asking for attention), "shown", "hidden" (in the overflow
 # popup), or "disabled". The overflow popup's settings write this table.

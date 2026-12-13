@@ -48,6 +48,8 @@ public sealed class SettingsTests : IDisposable
             world-clocks = ["Asia/Tokyo"]
             [titlebar]
             buttons = "minimize,close"
+            [power]
+            key = "sleep"
             [tray.visibility]
             sync = "shown"
             "org.example.Chat" = "disabled"
@@ -63,6 +65,7 @@ public sealed class SettingsTests : IDisposable
         Assert.False(s.Clock24);
         Assert.Equal(["Asia/Tokyo"], s.WorldClocks);
         Assert.Equal("minimize,close", s.TitleButtons);
+        Assert.Equal(PowerKey.Sleep, s.PowerKey);
         Assert.Equal(TrayVisibility.Shown, s.TrayVisibilityOf("sync"));
         Assert.Equal(TrayVisibility.Disabled, s.TrayVisibilityOf("org.example.Chat"));
         Assert.Equal(TrayVisibility.Auto, s.TrayVisibilityOf("other"));
@@ -79,9 +82,13 @@ public sealed class SettingsTests : IDisposable
             thickness = 200
             [titlebar]
             buttons = "close,close"
+            [power]
+            key = "hibernate"
             [tray.visibility]
             sync = "loud"
             """, problems);
+        Assert.Equal(PowerKey.Prompt, s.PowerKey);
+        Assert.Contains(problems, p => p.StartsWith("power.key: \"hibernate\"", StringComparison.Ordinal));
         Assert.Equal("minimize,maximize,close", s.TitleButtons);
         Assert.Contains(problems, p => p.StartsWith("titlebar.buttons: \"close,close\"", StringComparison.Ordinal));
         Assert.Equal(PanelEdge.Bottom, s.Edge);

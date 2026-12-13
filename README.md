@@ -48,7 +48,9 @@ checks a password itself. Three wrong passwords refuse the request, and a
 lock cancels it. The power prompt (Lock, Sleep, Log out, Restart, Shut
 down) opens from the launcher and from the power key: the shell holds
 logind's `handle-power-key` lock, and the compositor's binding runs
-`reika-shell --power-key`, which tells the running shell.
+`reika-shell --power-key`, which tells the running shell. `[power] key`
+in `shell.toml` makes the key sleep, shut down (logging out first), or do
+nothing instead.
 
 ## Building
 

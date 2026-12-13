@@ -93,7 +93,7 @@ sealed class ShellExport : IPathMethodHandler, IDisposable
         }
         else if (request.InterfaceAsString == PowerInterface && request.MemberAsString == "PowerKey")
         {
-            Dispatcher.UIThread.Post(() => PowerHost.Open(PowerAction.Shutdown, null, "the power key"));
+            Dispatcher.UIThread.Post(PowerHost.PowerKeyPressed);
             using var writer = context.CreateReplyWriter(null);
             context.Reply(writer.CreateMessage());
         }

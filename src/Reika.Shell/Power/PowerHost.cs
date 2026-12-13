@@ -33,6 +33,7 @@ static class PowerHost
     static Logins? _logins;
     static string? _powerBus;
     static string _session = "reika-session";
+    static bool _running;
     static DispatcherTimer? _clock;
     // Kept open while the shell runs: logind leaves the power key to it.
     static Microsoft.Win32.SafeHandles.SafeFileHandle? _powerKey;
@@ -161,6 +162,48 @@ static class PowerHost
         await Task.Delay(Linger);
         if (_prompt == prompt)
             Close($"{action} started");
+    }
+
+    /// <summary>The power key, as the settings say (<c>power.key</c>).</summary>
+    public static void PowerKeyPressed()
+    {
+        var key = ShellHost.Settings.PowerKey;
+        switch (key)
+        {
+            case Settings.PowerKey.Prompt:
+                Open(PowerAction.Shutdown, null, "the power key");
+                break;
+            case Settings.PowerKey.Nothing:
+                Log.Write("power: the power key does nothing (power.key)");
+                break;
+            default:
+                RunWithoutPrompt(key == Settings.PowerKey.Sleep ? PowerAction.Sleep : PowerAction.Shutdown, "the power key");
+                break;
+        }
+    }
+
+    /// <summary>An action without the prompt; one at a time.</summary>
+    static async void RunWithoutPrompt(PowerAction action, string why)
+    {
+        if (IsOpen || _running)
+        {
+            Log.Write($"power: busy; {why} changes nothing");
+            return;
+        }
+        _running = true;
+        Log.Write($"power: {action} ({why})");
+        try
+        {
+            await PowerActions.RunAsync(action, Logins, _session);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"power: {action} failed: {e.Message}");
+        }
+        finally
+        {
+            _running = false;
+        }
     }
 
     /// <summary>Locks now, as the launcher's Lock does: no prompt.</summary>

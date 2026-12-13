@@ -87,6 +87,32 @@ public sealed class PowerTests
                 Assert.Equal(0, PowerKey(bus.Address));
                 await WaitFor(output, shell, l => l == "power: closed (canceled)");
                 Assert.Equal("logout --shutdown\n", File.ReadAllText(said));
+
+                // The key's setting: sleep, at once, through logind.
+                var root = (string)typeof(HeadlessCompositor).GetField("_root", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(comp)!;
+                var settings = Path.Combine(root, "config", "reika", "shell");
+                Directory.CreateDirectory(settings);
+                File.WriteAllText(Path.Combine(settings, "shell.toml"), "version = 1\n[power]\nkey = \"sleep\"\n");
+                await WaitFor(output, shell, l => l == "settings: changed");
+                Assert.Equal(0, PowerKey(bus.Address));
+                await WaitFor(output, shell, l => l == "power: Sleep (the power key)");
+                await WaitFor(output, shell, l => l.StartsWith("power: Sleep failed: ", StringComparison.Ordinal));
+                Assert.DoesNotContain(output, l => l.StartsWith("power: open on", StringComparison.Ordinal) && output.IndexOf(l) > output.IndexOf("settings: changed"));
+
+                // Nothing.
+                File.WriteAllText(Path.Combine(settings, "shell.toml"), "version = 1\n[power]\nkey = \"nothing\"\n");
+                await WaitFor(output, shell, l => l == "settings: changed" && output.LastIndexOf(l) > output.IndexOf("power: Sleep (the power key)"));
+                Assert.Equal(0, PowerKey(bus.Address));
+                await WaitFor(output, shell, l => l == "power: the power key does nothing (power.key)");
+
+                // Shut down: logged out first, by the session.
+                File.WriteAllText(Path.Combine(settings, "shell.toml"), "version = 1\n[power]\nkey = \"shutdown\"\n");
+                await WaitFor(output, shell, l => l == "settings: changed" && output.LastIndexOf(l) > output.IndexOf("power: the power key does nothing (power.key)"));
+                Assert.Equal(0, PowerKey(bus.Address));
+                await WaitFor(output, shell, l => l == "power: Shutdown (the power key)");
+                for (var i = 0; i < 100 && File.ReadAllText(said) == "logout --shutdown\n"; i++)
+                    await Task.Delay(50, TestContext.Current.CancellationToken);
+                Assert.Equal("logout --shutdown\nlogout --shutdown\n", File.ReadAllText(said));
             }
             finally
             {
