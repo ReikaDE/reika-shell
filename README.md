@@ -12,6 +12,12 @@ client of `reika-comp` (the `windows` group, which the compositor gives
 `~/.config/reika/shell/shell.toml`; `src/Reika.Shell/Resources/shell.toml`
 documents every setting.
 
+Where `reika-settings` is installed, the shell links to its pages: the
+volume and power applets' footers (Sound, Power), a right click on the
+panel where it has no button (Panel & taskbar), and a right click on the
+wallpaper (Appearance, Displays). A link runs `reika-settings --page ID`,
+which opens the page in the app if it is running.
+
 In a Reika session, `reika-session` starts it (`reika-shell.service`) and
 starts it again after a crash. It ends with status 0 when the compositor
 goes away, and on SIGTERM. Programs that it starts run in scopes of their

@@ -22,7 +22,8 @@ namespace Reika.Shell;
 /// and on SIGTERM or SIGINT. <c>--power-key</c> only tells the running
 /// shell that the power key was pressed, and ends. <c>--no-polkit</c>
 /// starts no polkit agent, and <c>--no-power-key</c> leaves the power key
-/// to logind.
+/// to logind. <c>--settings PROGRAM</c> is the settings app that its links
+/// open (<c>reika-settings</c>).
 /// </summary>
 public static class Program
 {

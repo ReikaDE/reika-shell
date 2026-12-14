@@ -207,6 +207,7 @@ static class ShellHost
         };
         ShellOutputs.Changed += (_, _) => Reconcile();
         // After the desktops are known: the first list shows no OSD.
+        SettingsApp.Start(args);
         Audio.ShellAudio.Start(args);
         Power.ShellPower.Start(args);
         Power.PowerHost.Start(args);

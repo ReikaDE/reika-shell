@@ -33,6 +33,12 @@ shell-task-close-all = すべて閉じる
 shell-pager-desktop = デスクトップ { $number } · { $name }(ウィンドウ { $count } 個)
 shell-pager-desktop-number = デスクトップ { $number }(ウィンドウ { $count } 個)
 
+## The menus
+
+shell-panel-settings = パネルの設定…
+shell-desktop-wallpaper = 壁紙とテーマ…
+shell-desktop-displays = ディスプレイの設定…
+
 ## The tray
 
 shell-tray-expander = 隠れたアイコンを表示
@@ -126,6 +132,7 @@ shell-audio-no-server = オーディオサーバーがありません
 shell-audio-no-programs = 再生中のものはありません
 shell-audio-tip = 音量 { $value }%
 shell-audio-tip-muted = 音量: ミュート中
+shell-audio-settings = サウンドの設定…
 
 ## 電源アプレット
 
@@ -150,3 +157,4 @@ shell-power-block-sleep = スリープと画面ロックを止める
 shell-power-devices = デバイス
 shell-power-low = { $value }% · 残りわずか
 shell-power-tip = バッテリー { $value }%、{ $state }
+shell-power-settings = 電源の設定…

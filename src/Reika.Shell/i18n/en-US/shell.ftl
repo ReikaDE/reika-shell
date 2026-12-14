@@ -55,6 +55,13 @@ shell-pager-desktop-number = Desktop { $number } ({ $count ->
        *[other] { $count } windows
     })
 
+## The menus of a right click on the panel (where it has no button) and
+## on the desktop, which open pages of the settings app.
+
+shell-panel-settings = Panel settings…
+shell-desktop-wallpaper = Wallpaper and theme…
+shell-desktop-displays = Display settings…
+
 ## The tray
 
 shell-tray-expander = Show hidden icons
@@ -166,6 +173,8 @@ shell-audio-no-programs = Nothing is playing
 # The tray item's tooltip. $value: percent.
 shell-audio-tip = Volume { $value }%
 shell-audio-tip-muted = Volume muted
+# Opens the Sound page of the settings app.
+shell-audio-settings = Sound settings…
 
 ## The power applet (the tray's battery).
 
@@ -193,3 +202,5 @@ shell-power-devices = Devices
 shell-power-low = { $value }% · low
 # The tray item's tooltip. $value: percent; $state: one of the states above.
 shell-power-tip = Battery { $value }%, { $state }
+# Opens the Power page of the settings app.
+shell-power-settings = Power settings…

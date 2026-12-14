@@ -45,6 +45,7 @@ sealed class VolumeApplet : ShellApplet
             Children = { _outputs, _devices, _output, _input, Section(() => Strings.ShellAudioPrograms), _programs, _nothing },
         };
         Applet.Content = new StackPanel { Children = { _noServer, _body } };
+        SettingsLink("SoundSettings", "sound", () => Strings.ShellAudioSettings);
         Refresh();
     }
 

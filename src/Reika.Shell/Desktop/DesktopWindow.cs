@@ -41,6 +41,7 @@ sealed class DesktopWindow : ShellWindow
         if (icons)
             _root.Children.Add(new DesktopIcons(this, Folder(), ShellHost.Mime, new DesktopPlaces(PlacesFile())));
         Content = _root;
+        PointerReleased += OnReleased;
         ApplyWallpaper();
         ShellHost.SettingsChanged += OnSettings;
         Opened += (_, _) => Log($"opened, scale {RenderScaling}");
@@ -74,6 +75,25 @@ sealed class DesktopWindow : ShellWindow
     }
 
     void OnSettings(object? sender, EventArgs e) => ApplyWallpaper();
+
+    /// <summary>A right click on the wallpaper (not on an icon): the settings of how it looks.</summary>
+    void OnReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        if (e.Handled || e.InitialPressMouseButton != Avalonia.Input.MouseButton.Right
+            || SettingsApp.Menu(
+                ("DesktopWallpaper", "appearance", Strings.ShellDesktopWallpaper, "moon"),
+                ("DesktopDisplays", "displays", Strings.ShellDesktopDisplays, "display")) is not { } menu)
+            return;
+        e.Handled = true;
+        menu.Opened += (_, _) =>
+        {
+            Ui.FocusMenu(menu);
+            Ui.CloseWithWindow(menu);
+            Log("menu opened");
+        };
+        menu.Closed += (_, _) => Log("menu closed");
+        menu.ShowAt(_root, showAtPointer: true);
+    }
 
     /// <summary>The user's image when it can be read, else Reika's own.</summary>
     void ApplyWallpaper()

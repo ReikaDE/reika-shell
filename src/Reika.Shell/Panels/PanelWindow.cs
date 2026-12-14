@@ -100,6 +100,7 @@ sealed class PanelWindow : ShellWindow
         Opened += (_, _) => Log($"opened, scale {RenderScaling}");
         AddHandler(KeyDownEvent, PassKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, PassKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerReleased += OnReleased;
         Closed += (_, _) => Log("closed");
         LayoutUpdated += (_, _) => LogLayout();
         if (AutoHide)
@@ -215,6 +216,29 @@ sealed class PanelWindow : ShellWindow
     /// keeps them in the panel's own focus scope; a popup has its own.
     /// </summary>
     public void KeysTo(InputElement? popup) => _keysTo = popup;
+
+    /// <summary>A right click where the panel has no button: its settings.</summary>
+    void OnReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.Handled || e.InitialPressMouseButton != MouseButton.Right
+            || e.Source is not Visual source || source.FindAncestorOfType<Button>(includeSelf: true) is not null
+            || SettingsApp.Menu(("PanelSettings", "panel", Strings.ShellPanelSettings, "panel")) is not { } menu)
+            return;
+        e.Handled = true;
+        PopupOpened();
+        menu.Opened += (_, _) =>
+        {
+            KeysTo(Ui.FocusMenu(menu));
+            Ui.CloseWithWindow(menu);
+            Log("panel menu opened");
+        };
+        menu.Closed += (_, _) =>
+        {
+            PopupClosed();
+            Log("panel menu closed");
+        };
+        menu.ShowAt(_row, showAtPointer: true);
+    }
 
     void PassKey(object? sender, KeyEventArgs e)
     {

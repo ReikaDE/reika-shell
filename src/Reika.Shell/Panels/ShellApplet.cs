@@ -20,6 +20,7 @@ abstract class ShellApplet
 {
     readonly Popup _popup;
     readonly string _logName;
+    Button? _settings;
 
     protected ShellApplet(PanelWindow panel, Control at, string name, string icon, double width, Func<string> title, string logName)
     {
@@ -79,12 +80,18 @@ abstract class ShellApplet
 
     public void Open()
     {
+        if (_settings is not null)
+            Applet.Footer = SettingsApp.Installed ? _settings : null;
         Panel.PopupOpened();
         ((ISetLogicalParent)_popup).SetParent(Panel);
         _popup.IsOpen = true;
     }
 
     public void Close() => _popup.IsOpen = false;
+
+    /// <summary>A link to a page of the settings app in the footer, while the app is there.</summary>
+    protected void SettingsLink(string name, string page, Func<string> label)
+        => _settings = SettingsApp.Link(name, page, label, Close);
 
     /// <summary>Shown: start following what it shows.</summary>
     protected virtual void OnOpened()

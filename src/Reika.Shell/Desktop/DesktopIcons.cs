@@ -207,6 +207,8 @@ sealed class DesktopIcons : Canvas
         ToolTip.SetTip(view, item.Label);
         view.PointerEntered += (_, _) => Mark(view, item.Name == _selected, hover: true);
         view.PointerExited += (_, _) => Mark(view, item.Name == _selected);
+        // The desktop's menu is for the wallpaper, not an icon.
+        view.PointerReleased += (_, e) => e.Handled |= e.InitialPressMouseButton == MouseButton.Right;
         view.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(view).Properties.IsLeftButtonPressed)

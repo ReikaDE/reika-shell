@@ -25,6 +25,11 @@ public sealed class AppletTests
     // points fit both the English clock and the wider Japanese one.
     const int Y = 778, Volume = 1117, Battery = 1147, Near = 8;
 
+    // The applets' footer links: 340 px wide popups whose right edge is
+    // 4 px left of their button's, 8 px above the panel; a link starts
+    // 26 px in, 100 px wide.
+    const int LinkY = 735, SoundLink = 860, PowerLink = 890;
+
     static string Shell => Path.GetFullPath(typeof(AppletTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(a => a.Key == "Shell").Value!);
 
@@ -76,6 +81,34 @@ public sealed class AppletTests
                     key esc
                     wait 800
                     middle-click {Volume} {Y}
+                    wait 1500
+                    click {Volume} {Y}
+                    wait 1500
+                    screenshot {Path.Combine(shots, "volume-link.png")}
+                    click {SoundLink} {LinkY}
+                    wait 1500
+                    click {Battery} {Y}
+                    wait 1500
+                    screenshot {Path.Combine(shots, "power-link.png")}
+                    click {PowerLink} {LinkY}
+                    wait 1500
+                    right-click 640 {Y}
+                    wait 1000
+                    screenshot {Path.Combine(shots, "panel-menu.png")}
+                    key down
+                    key return
+                    wait 1000
+                    right-click 900 300
+                    wait 1000
+                    screenshot {Path.Combine(shots, "desktop-menu.png")}
+                    key down
+                    key return
+                    wait 1000
+                    right-click 900 300
+                    wait 1000
+                    key down
+                    key down
+                    key return
                     wait 60000
                     """);
             var output = new List<string>();
@@ -83,7 +116,12 @@ public sealed class AppletTests
             string[] look = [
                 "--language", Environment.GetEnvironmentVariable("REIKA_SHOTS_LANGUAGE") is { Length: > 0 } language ? language : "en-US",
                 .. Environment.GetEnvironmentVariable("REIKA_SHOTS_THEME") is { Length: > 0 } theme ? new[] { "--theme", theme } : []];
-            var shell = comp.Start(Shell, ["--no-tray", "--no-notifications", .. look,
+            // The settings app: a stand-in that notes what it is asked.
+            var opened = Path.Combine(sysfs, "opened");
+            var settings = Path.Combine(sysfs, "reika-settings");
+            File.WriteAllText(settings, $"#!/bin/sh\necho \"$*\" >> '{opened}'\n");
+            File.SetUnixFileMode(settings, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var shell = comp.Start(Shell, ["--no-tray", "--no-notifications", "--settings", settings, .. look,
                 "--audio-server", audio.Server, "--power-bus", bus.Address, "--backlights", sysfs]);
             shell.OutputDataReceived += (_, e) =>
             {
@@ -112,6 +150,15 @@ public sealed class AppletTests
                 // The middle click mutes the output, and the OSD shows it.
                 await WaitFor(output, shell, l => l == "osd: volume 62 muted");
                 Assert.Contains("Mute: yes", audio.Pactl("get-sink-mute", "test_out"), StringComparison.Ordinal);
+
+                // The links: the applets' footers, the panel's menu, and the
+                // desktop's two items. Each closes its applet or menu.
+                foreach (var page in new[] { "sound", "power", "panel", "appearance", "displays" })
+                    await WaitFor(output, shell, l => l == $"settings: open {page}");
+                await WaitFor(output, shell, l => l == "panel HEADLESS-1: panel menu closed");
+                Assert.Equal(
+                    ["--page sound", "--page power", "--page panel", "--page appearance", "--page displays"],
+                    await Lines(opened, 5));
             }
             finally
             {
@@ -147,6 +194,19 @@ public sealed class AppletTests
                 lock (output)
                     Assert.Fail($"Not seen in time. Output:\n{string.Join('\n', output)}");
             }
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>A file's lines, once it has this many (programs start on their own time).</summary>
+    static async Task<string[]> Lines(string path, int count)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (true)
+        {
+            var lines = File.Exists(path) ? File.ReadAllLines(path) : [];
+            if (lines.Length >= count || deadline.Elapsed > Patience)
+                return lines;
             await Task.Delay(100, TestContext.Current.CancellationToken);
         }
     }

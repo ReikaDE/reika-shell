@@ -98,6 +98,7 @@ sealed class BatteryApplet : ShellApplet
                 _devicesSection, _devices,
             },
         };
+        SettingsLink("PowerSettings", "power", () => Strings.ShellPowerSettings);
         Refresh();
     }
 
