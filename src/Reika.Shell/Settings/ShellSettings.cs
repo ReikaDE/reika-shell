@@ -106,6 +106,12 @@ public sealed record ShellSettings
     /// <summary>The calendar's extra time zones.</summary>
     public IReadOnlyList<string> WorldClocks { get; init; } = [];
 
+    /// <summary>The calendar's first day of the week; null for the language's.</summary>
+    public DayOfWeek? FirstDay { get; init; }
+
+    /// <summary>The first day of the week in <paramref name="culture"/>'s calendar.</summary>
+    public DayOfWeek FirstDayIn(System.Globalization.CultureInfo culture) => FirstDay ?? culture.DateTimeFormat.FirstDayOfWeek;
+
     /// <summary>The Favorites category, as desktop entry IDs.</summary>
     public IReadOnlyList<string> Favorites { get; init; } = ["Alacritty.desktop", "firefox.desktop", "org.kde.dolphin.desktop"];
 
@@ -218,6 +224,7 @@ public sealed record ShellSettings
             AutoHide = s.Get<bool>("panel.auto-hide"),
             Clock24 = s.Get<bool>("clock.24-hour"),
             WorldClocks = s.Get<TomlArray>("clock.world-clocks").OfType<string>().ToList(),
+            FirstDay = Choice<DayOfWeek?>("clock.first-day", null, ("auto", null), ("monday", DayOfWeek.Monday), ("sunday", DayOfWeek.Sunday), ("saturday", DayOfWeek.Saturday)),
             Favorites = s.Get<TomlArray>("launcher.favorites").OfType<string>().ToList(),
             Wallpaper = s.Get<string>("desktop.wallpaper"),
             DesktopIcons = s.Get<bool>("desktop.icons"),
@@ -239,7 +246,7 @@ public sealed record ShellSettings
     public bool Equals(ShellSettings? other)
         => other is not null && Edge == other.Edge && Thickness == other.Thickness && OtherScreens == other.OtherScreens
             && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
-            && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks)
+            && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks) && FirstDay == other.FirstDay
             && Favorites.SequenceEqual(other.Favorites) && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
             && IconTheme == other.IconTheme && TitleButtons == other.TitleButtons && PowerKey == other.PowerKey && TrayVisibility.Count == other.TrayVisibility.Count
             && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);

@@ -46,6 +46,7 @@ public sealed class SettingsTests : IDisposable
             [clock]
             24-hour = false
             world-clocks = ["Asia/Tokyo"]
+            first-day = "monday"
             [titlebar]
             buttons = "minimize,close"
             [power]
@@ -64,6 +65,10 @@ public sealed class SettingsTests : IDisposable
         Assert.True(s.AutoHide);
         Assert.False(s.Clock24);
         Assert.Equal(["Asia/Tokyo"], s.WorldClocks);
+        Assert.Equal(DayOfWeek.Monday, s.FirstDay);
+        Assert.Equal(DayOfWeek.Monday, s.FirstDayIn(System.Globalization.CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal(DayOfWeek.Sunday, new ShellSettings().FirstDayIn(System.Globalization.CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal(DayOfWeek.Monday, new ShellSettings().FirstDayIn(System.Globalization.CultureInfo.GetCultureInfo("de-DE")));
         Assert.Equal("minimize,close", s.TitleButtons);
         Assert.Equal(PowerKey.Sleep, s.PowerKey);
         Assert.Equal(TrayVisibility.Shown, s.TrayVisibilityOf("sync"));
@@ -84,9 +89,13 @@ public sealed class SettingsTests : IDisposable
             buttons = "close,close"
             [power]
             key = "hibernate"
+            [clock]
+            first-day = "wednesday"
             [tray.visibility]
             sync = "loud"
             """, problems);
+        Assert.Null(s.FirstDay);
+        Assert.Contains(problems, p => p.StartsWith("clock.first-day: \"wednesday\"", StringComparison.Ordinal));
         Assert.Equal(PowerKey.Prompt, s.PowerKey);
         Assert.Contains(problems, p => p.StartsWith("power.key: \"hibernate\"", StringComparison.Ordinal));
         Assert.Equal("minimize,maximize,close", s.TitleButtons);

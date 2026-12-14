@@ -43,6 +43,9 @@ auto-hide = false
 # More places in the calendar, as time zone names, for example
 # ["Asia/Tokyo", "Europe/London"].
 world-clocks = []
+# The calendar's first day of the week: "auto" (the language's), "monday",
+# "sunday", or "saturday".
+first-day = "auto"
 
 [launcher]
 # The Favorites category, as desktop entry IDs in this order. Entries that

@@ -16,7 +16,7 @@ namespace Reika.Shell.Panels;
 
 /// <summary>
 /// The calendar the clock opens: the time and the full date, a month grid
-/// (weeks start as the language has it; today outlined in cyan, the chosen
+/// (weeks start as the settings or the language have it; today outlined in cyan, the chosen
 /// day filled cyan, weekends muted), and the world clocks of the settings.
 /// No events: there is no calendar to read them from yet.
 /// </summary>
@@ -153,7 +153,7 @@ sealed class CalendarPopup
 
     Control Grid(CultureInfo culture)
     {
-        var first = culture.DateTimeFormat.FirstDayOfWeek;
+        var first = ShellHost.Settings.FirstDayIn(culture);
         var grid = new UniformGrid { Columns = 7, Name = "CalendarDays" };
         for (var i = 0; i < 7; i++)
         {
