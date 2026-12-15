@@ -135,6 +135,18 @@ public sealed class ThemeExportTests
             await WaitFor(output, shell, l => l == "theme: dark: color-scheme prefer-dark, gtk-theme Reika-Test-Without-Variant kept");
             Assert.Equal("'Reika-Test-Without-Variant'", GSettings(bus.Address, config, run, profile, "get", "gtk-theme"));
 
+            // The compositor's cursor: set, then left to the session again.
+            await WaitFor(output, shell, l => l == "cursor: cursor-theme as the session's, cursor-size as the session's");
+            File.WriteAllText(Path.Combine(config, "reika", "comp", "config.toml"),
+                Settings("night") + "\n[cursor]\ntheme = \"Reika-Test-Cursor\"\nsize = 48\n");
+            await WaitFor(output, shell, l => l == "cursor: cursor-theme Reika-Test-Cursor, cursor-size 48");
+            Assert.Equal("'Reika-Test-Cursor'", GSettings(bus.Address, config, run, profile, "get", "cursor-theme"));
+            Assert.Equal("48", GSettings(bus.Address, config, run, profile, "get", "cursor-size"));
+            File.WriteAllText(Path.Combine(config, "reika", "comp", "config.toml"), Settings("night"));
+            await WaitFor(output, shell, l => l == "cursor: cursor-theme as the session's, cursor-size as the session's"
+                && output.Count(o => o == l) == 2);
+            Assert.Equal("24", GSettings(bus.Address, config, run, profile, "get", "cursor-size"));
+
             // Only Reika's database was written.
             Assert.True(File.Exists(Path.Combine(config, "dconf", "reika")));
             Assert.False(File.Exists(Path.Combine(config, "dconf", "user")));

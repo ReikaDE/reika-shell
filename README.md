@@ -42,7 +42,10 @@ you chose and its own dark variant when both are installed (`Breeze` and
 `Breeze-Dark`); a theme without one stays. It also sets
 `org.gnome.desktop.wm.preferences button-layout` from `[titlebar] buttons`
 (`:minimize,maximize,close` by default), the buttons GTK programs, and
-Chromium and Electron ones, show in the title bars they draw. Only into
+Chromium and Electron ones, show in the title bars they draw, and
+`cursor-theme` and `cursor-size` from the compositor's `[cursor]`, which
+GTK programs follow while they run. Programs the launcher starts get that
+cursor in `XCURSOR_THEME` and `XCURSOR_SIZE`, also after a change. Only into
 Reika's own dconf database (`reika-session` sets `DCONF_PROFILE`): without
 it, nothing is written.
 

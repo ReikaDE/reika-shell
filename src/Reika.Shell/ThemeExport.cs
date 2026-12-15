@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Diagnostics;
+using Reika.Config;
+using Reika.Desktop;
 using Reika.UI.Theme;
 
 namespace Reika.Shell;
@@ -26,6 +28,9 @@ namespace Reika.Shell;
 /// <c>:minimize,maximize,close</c>), when the shell starts and when the
 /// setting changes: GTK 3 and 4 read it as <c>gtk-decoration-layout</c>,
 /// directly or through the portal, and Chromium and Electron take GTK's.
+/// And the compositor's <c>[cursor]</c> to <c>cursor-theme</c> and
+/// <c>cursor-size</c>, which GTK follows while it runs; reset when the
+/// compositor's settings leave the cursor to the session.
 /// Only into Reika's own dconf database: the session's <c>DCONF_PROFILE</c>
 /// must write to another database than the user's, which other desktops
 /// read; otherwise nothing is written.
@@ -45,6 +50,9 @@ static class ThemeExport
     static string? _bus;
     static bool? _exported;
     static string? _buttonsExported;
+    static readonly Lock CursorGate = new();
+    static CompositorCursor? _cursorExported;
+    static ConfigWatcher? _cursorWatcher;
 
     public static void Start(string[] args)
     {
@@ -62,6 +70,56 @@ static class ThemeExport
         Export(Appearance.Current.Dark);
         ShellHost.SettingsChanged += (_, _) => ExportButtons(ShellHost.Settings.TitleButtons);
         ExportButtons(ShellHost.Settings.TitleButtons);
+        _cursorWatcher = new ConfigWatcher(CompositorCursor.Layers);
+        _cursorWatcher.Changed += (_, _) => ExportCursor(CompositorCursor.Read());
+        ExportCursor(CompositorCursor.Read());
+    }
+
+    static void ExportCursor(CompositorCursor cursor)
+    {
+        lock (CursorGate)
+        {
+            if (_cursorExported == cursor)
+                return;
+            _cursorExported = cursor;
+        }
+        Log.Run(ExportCursorAsync(cursor), "theme");
+    }
+
+    static async Task ExportCursorAsync(CompositorCursor cursor)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            var said = new List<string>();
+            async Task Key(string key, string? value)
+            {
+                var current = (await GSettingsAsync("get", Schema, key)).Trim();
+                if (value is null)
+                {
+                    await GSettingsAsync("reset", Schema, key);
+                    said.Add($"{key} as the session's");
+                }
+                else if (Unquote(current) != value)
+                {
+                    await GSettingsAsync("set", Schema, key, value);
+                    said.Add($"{key} {value}");
+                }
+            }
+            await Key("cursor-theme", cursor.Theme);
+            await Key("cursor-size", cursor.Size?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Log.Write($"cursor: {(said.Count == 0 ? "nothing to change" : string.Join(", ", said))}");
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
+        {
+            Log.Write($"cursor: not exported: {e.Message}");
+            lock (CursorGate)
+                _cursorExported = null;
+        }
+        finally
+        {
+            Gate.Release();
+        }
     }
 
     /// <summary>GTK's button layout for these title buttons: all on the right.</summary>
