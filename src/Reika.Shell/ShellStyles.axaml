@@ -177,6 +177,9 @@
     <Setter Property="LineHeight" Value="20" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="LetterSpacing" Value="0.72" />
+    <!-- The line is shorter than the font's: let the glyphs overflow, as
+         the design's CSS does (ClockText places the line as CSS would). -->
+    <Setter Property="ClipToBounds" Value="False" />
   </Style>
   <Style Selector="TextBlock.clock-time.vertical">
     <Setter Property="FontSize" Value="15" />
