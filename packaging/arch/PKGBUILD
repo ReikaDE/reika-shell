@@ -27,7 +27,7 @@ license=(GPL-3.0-or-later MIT)
 depends=(reika-comp reika-session reika-theme reika-fonts
          glibc fontconfig icu cairo librsvg wayland libxkbcommon mesa libdrm pam
          glib2 dconf)
-makedepends=(git just dotnet-sdk clang lld)
+makedepends=(git just dotnet-sdk-10.0 clang lld)
 # The tray's tests start a private dbus-daemon.
 checkdepends=(dbus)
 # The theme's export: gsettings (glib2) into dconf; GTK 3's dark theme is
