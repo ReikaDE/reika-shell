@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -75,7 +76,7 @@ sealed class NotificationCard : ChamferBorder
             Text = AppName(notification),
             Classes = { "label" },
             TextTrimming = TextTrimming.CharacterEllipsis,
-        };
+        }.AsData();
         app.Res(TextBlock.ForegroundProperty, Ui.Brush("ink-muted"));
         var time = new TextBlock { Text = Time(notification), Classes = { "mono" }, FontSize = 11, LineHeight = 14, VerticalAlignment = VerticalAlignment.Center };
         time.Res(TextBlock.ForegroundProperty, Ui.Brush("ink-muted"));
@@ -93,7 +94,7 @@ sealed class NotificationCard : ChamferBorder
             TextWrapping = TextWrapping.Wrap,
             MaxLines = 2,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        };
+        }.AsData();
         var text = new StackPanel { Spacing = 2, Children = { meta, title } };
         if (Body(notification.Body, history ? 2 : 4) is { } body)
             text.Children.Add(body);
@@ -242,7 +243,8 @@ sealed class NotificationCard : ChamferBorder
         var runs = NotificationMarkup.Parse(body);
         if (runs.Count == 0)
             return null;
-        var block = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxLines = lines, TextTrimming = TextTrimming.CharacterEllipsis };
+        // A program's own words, as its name and the summary above.
+        var block = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxLines = lines, TextTrimming = TextTrimming.CharacterEllipsis }.AsData();
         block.Res(TextBlock.ForegroundProperty, Ui.Brush("ink-muted"));
         block.Inlines ??= [];
         foreach (var r in runs)

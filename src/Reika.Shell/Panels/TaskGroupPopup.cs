@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -131,7 +132,7 @@ sealed class TaskGroupPopup
             LineHeight = 16,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-        };
+        }.AsData();
         var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 6), Children = { icon, title } };
         var view = new Canvas { Height = 84, Margin = new Thickness(6, 0, 6, 6), ClipToBounds = true };
         view.Res(Panel.BackgroundProperty, Ui.Brush("surface-000"));

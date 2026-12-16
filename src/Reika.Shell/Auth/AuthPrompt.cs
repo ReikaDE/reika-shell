@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -92,7 +93,8 @@ sealed class AuthPrompt : ChamferBorder
                     VerticalAlignment = VerticalAlignment.Center,
                     Children =
                     {
-                        new TextBlock { Name = "AuthTitle", Text = request.Message, FontSize = 16, LineHeight = 22, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                        // polkit's words, in the language the agent registered with.
+                        new TextBlock { Name = "AuthTitle", Text = request.Message, FontSize = 16, LineHeight = 22, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }.AsData(),
                         new TextBlock { Text = Strings.AuthAsking(request.ProgramName), Classes = { "muted" }, TextWrapping = TextWrapping.Wrap },
                     },
                 },

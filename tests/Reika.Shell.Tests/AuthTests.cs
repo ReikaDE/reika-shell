@@ -93,8 +93,11 @@ public sealed class AuthTests
                     wait 60000
                     """);
             var output = new List<string>();
-            var shell = comp.Start(Shell, ["--no-tray", "--no-notifications", "--no-power-key", "--language", "en-US",
-                "--power-bus", bus.Address, "--polkit-helper", helper.Path]);
+            // In the pseudo-locale, with the text check, unless screenshots are wanted in another.
+            var language = TextTests.Language;
+            var shell = comp.Start(Shell, ["--no-tray", "--no-notifications", "--no-power-key", "--language", language,
+                    "--power-bus", bus.Address, "--polkit-helper", helper.Path],
+                new Dictionary<string, string> { ["REIKA_TEXT_AUDIT"] = "1" });
             shell.OutputDataReceived += (_, e) =>
             {
                 if (e.Data is { } line)
@@ -137,6 +140,14 @@ public sealed class AuthTests
 
                 lock (output)
                 {
+                    // Every text from the catalog or polkit's, and none cut off.
+                    var texts = output.Where(l => l.StartsWith("text: ", StringComparison.Ordinal)).ToArray();
+                    Assert.True(texts.Length > 3, string.Join('\n', output));
+                    File.WriteAllLines(Path.Combine(shots, "auth-texts.txt"), texts);
+                    Assert.DoesNotContain(texts, l => l.StartsWith("text: cut ", StringComparison.Ordinal));
+                    if (language == "qps-ploc")
+                        Assert.DoesNotContain(texts, l => l.StartsWith("text: plain ", StringComparison.Ordinal));
+
                     // The veil on both screens; nothing typed reaches the log.
                     Assert.Contains("auth: screen HEADLESS-2", output);
                     Assert.DoesNotContain(output, l => l.Contains(" ok", StringComparison.Ordinal) && l.StartsWith("auth:", StringComparison.Ordinal));

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -192,7 +193,7 @@ sealed class DesktopIcons : Canvas
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 2,
-        };
+        }.AsData();
         var plate = new Border { Child = text, Padding = new Thickness(4, 1), HorizontalAlignment = HorizontalAlignment.Center, Name = "plate" };
         var view = new Border
         {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
@@ -131,7 +132,7 @@ sealed class LockView : Panel
                 FontWeight = FontWeight.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-            }.Res(TextBlock.ForegroundProperty, Ui.Brush("magenta")),
+            }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("magenta")),
         }.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300")).Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("magenta"));
         _auth = new ChamferBorder
         {
@@ -150,7 +151,7 @@ sealed class LockView : Panel
                 Children =
                 {
                     avatar,
-                    new TextBlock { Text = model.Account.Name, FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock { Text = model.Account.Name, FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }.AsData(),
                     field,
                     _status,
                 },

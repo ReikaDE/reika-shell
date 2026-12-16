@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -104,7 +105,7 @@ sealed class PowerPrompt : Panel
                 FontWeight = FontWeight.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-            }.Res(TextBlock.ForegroundProperty, Ui.Brush("magenta")),
+            }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("magenta")),
         }.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300")).Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("magenta"));
         var since = options.Facts.Since is { } start
             ? Strings.PowerSince(start.ToLocalTime().ToString(options.Clock24 ? Strings.PowerTime24 : Strings.PowerTime12, L.Culture), options.Host)
@@ -122,7 +123,7 @@ sealed class PowerPrompt : Panel
                     VerticalAlignment = VerticalAlignment.Center,
                     Children =
                     {
-                        new TextBlock { Text = options.Account.Name, FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = options.Account.Name, FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold }.AsData(),
                         new TextBlock { Name = "PowerSince", Text = since, Classes = { "muted" } },
                     },
                 },
@@ -447,7 +448,8 @@ sealed class PowerPrompt : Panel
         Padding = new Thickness(5, 1),
         BorderThickness = new Thickness(1),
         VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = text, Classes = { "mono" }, FontSize = 11, LineHeight = 14 }.Res(TextBlock.ForegroundProperty, Ui.Brush("ink")),
+        // Keys go by the names on them.
+        Child = new TextBlock { Text = text, Classes = { "mono" }, FontSize = 11, LineHeight = 14 }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("ink")),
     }.Res(Border.BackgroundProperty, Ui.Brush("surface-300")).Res(Border.BorderBrushProperty, Ui.Brush("line-strong"));
 
     public static string Glyph(PowerAction action) => action switch

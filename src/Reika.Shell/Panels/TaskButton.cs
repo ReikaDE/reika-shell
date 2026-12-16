@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -28,7 +29,8 @@ sealed class TaskButton : Button
 
     readonly TaskBar _bar;
     readonly AppIcon _icon = new(22);
-    readonly TextBlock _label = new() { TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
+    // The window's title or its program's name.
+    readonly TextBlock _label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center }.AsData();
     readonly Border _indicator = new();
     readonly Border _badge = new() { MinWidth = 14, Height = 14, Padding = new(3, 0), IsHitTestVisible = false };
     readonly TextBlock _count = new() { Classes = { "badge" } };

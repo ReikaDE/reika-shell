@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -98,7 +99,8 @@ sealed class CalendarPopup
         // The time and the date.
         var time = new TextBlock { Text = now.ToString(ShellHost.Settings.Clock24 ? Strings.ShellClockTime24 : Strings.ShellClockTime12, culture), FontSize = 32, LineHeight = 36, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
         time.Classes.Add("mono");
-        var day = new TextBlock { Text = now.ToString("dddd", culture), FontWeight = FontWeight.Bold };
+        // The culture's own names (as the weekday headers and the month below).
+        var day = new TextBlock { Text = now.ToString("dddd", culture), FontWeight = FontWeight.Bold }.AsData();
         var date = new TextBlock { Text = now.ToString(Strings.ShellCalendarDate, culture), Classes = { "muted" } };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { time, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { day, date } } } };
         body.Children.Add(head);
@@ -107,7 +109,7 @@ sealed class CalendarPopup
         body.Children.Add(rule);
 
         // The month, with buttons for the one before and after.
-        var title = new TextBlock { Text = _month.ToString(culture.DateTimeFormat.YearMonthPattern, culture), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = _month.ToString(culture.DateTimeFormat.YearMonthPattern, culture), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }.AsData();
         var prev = MonthButton("CalendarPrevious", "prev", Strings.ShellCalendarPrevious, -1);
         var next = MonthButton("CalendarNext", "next", Strings.ShellCalendarNext, 1);
         DockPanel.SetDock(prev, Dock.Left);
@@ -131,7 +133,7 @@ sealed class CalendarPopup
                 if (days != 0)
                     right.Children.Add(new TextBlock { Text = Strings.ShellCalendarDays(days), Classes = { "muted" }, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
                 DockPanel.SetDock(right, Dock.Right);
-                body.Children.Add(new DockPanel { Margin = new Thickness(0, 3), Children = { right, new TextBlock { Text = name } } });
+                body.Children.Add(new DockPanel { Margin = new Thickness(0, 3), Children = { right, new TextBlock { Text = name }.AsData() } });
             }
         }
         _applet.Content = body;
@@ -166,7 +168,7 @@ sealed class CalendarPopup
                 FontWeight = FontWeight.SemiBold,
                 Classes = { "muted" },
                 HorizontalAlignment = HorizontalAlignment.Center,
-            });
+            }.AsData());
         }
         var lead = ((int)_month.DayOfWeek - (int)first + 7) % 7;
         for (var i = 0; i < lead; i++)

@@ -129,7 +129,7 @@ public sealed class PowerTests
     }
 
     /// <summary>What the compositor's binding runs for the power key.</summary>
-    static int PowerKey(string bus)
+    internal static int PowerKey(string bus)
     {
         var start = new ProcessStartInfo(Shell) { RedirectStandardError = true, RedirectStandardOutput = true };
         foreach (var word in new[] { "--power-key", "--session-bus", bus })

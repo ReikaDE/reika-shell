@@ -74,7 +74,7 @@ public sealed class NotificationTests
         }
     }
 
-    static Task<uint> NotifyAsync(DBusConnection connection, string app, uint replaces, string summary, string body, byte urgency)
+    internal static Task<uint> NotifyAsync(DBusConnection connection, string app, uint replaces, string summary, string body, byte urgency)
     {
         MessageBuffer message;
         using (var writer = connection.GetMessageWriter())

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.UI;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -133,6 +134,7 @@ sealed class AppLauncher : UserControl
         avatar.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300"));
         avatar.Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("magenta"));
         var host = new TextBlock { Text = Environment.MachineName, FontSize = 11, LineHeight = 14, Classes = { "mono", "muted" } };
+        // The account's and the machine's names.
         var user = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -147,7 +149,7 @@ sealed class AppLauncher : UserControl
                     Children = { new TextBlock { Text = full, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 116 }, host },
                 },
             },
-        };
+        }.AsData();
         var browse = new TextBlock { Classes = { "label" }, Margin = new Thickness(8, 0, 8, 6) };
         browse.Bind(TextBlock.TextProperty, L.Observe(() => Strings.ShellLauncherBrowse.ToUpper(L.Culture)));
 
@@ -297,7 +299,7 @@ sealed class AppLauncher : UserControl
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 2,
-        };
+        }.AsData();
         var button = new Button
         {
             Name = "App-" + entry.Id,

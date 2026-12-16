@@ -21,6 +21,38 @@ public sealed class LockTests
     /// the window behind gets the keyboard back. While locked, Alt+F4 and
     /// Ctrl+Alt+Backspace do nothing (the window stays, the compositor runs).
     /// </summary>
+    /// <summary>
+    /// In the pseudo-locale, every text the lock shows, a wrong password's
+    /// included, comes from the catalog or is data, and none is cut off.
+    /// <c>REIKA_SHOTS_LANGUAGE</c> checks another language (cut-off text
+    /// only); with <c>REIKA_SHOTS</c>, the texts are kept there.
+    /// </summary>
+    static string Language =>
+        Environment.GetEnvironmentVariable("REIKA_SHOTS_LANGUAGE") is { Length: > 0 } other ? other : "qps-ploc";
+
+    [Fact]
+    public async Task EveryTextIsTranslatedAndFits()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 6000
+            {LockRun.Type("xx")}
+            key return tap
+            wait 120000
+            """, outputs: ["1280x800"], language: Language, audit: true);
+        await run.WaitFor("a wrong password", r => r.LockLines.Any(l => l.StartsWith("lock: wrong password", StringComparison.Ordinal)));
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        var texts = run.LockLines.Where(l => l.StartsWith("text: ", StringComparison.Ordinal)).ToArray();
+        if (Environment.GetEnvironmentVariable("REIKA_SHOTS") is { Length: > 0 } keep)
+            File.WriteAllLines(Path.Combine(keep, "lock-texts.txt"), texts);
+        Assert.True(texts.Length > 3, string.Join('\n', run.LockLines));
+        Assert.DoesNotContain(texts, l => l.StartsWith("text: cut ", StringComparison.Ordinal));
+        if (Language == "qps-ploc")
+            Assert.DoesNotContain(texts, l => l.StartsWith("text: plain ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task OnlyThePasswordUnlocksAndTheWindowGetsTheKeyboardBack()
     {
