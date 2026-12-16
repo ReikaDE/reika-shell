@@ -256,7 +256,8 @@ public sealed class LockTests
                 ("/dev/tty1", 0x5, now.AddSeconds(-65)),
                 ("/dev/tty1", 0x5, now.AddSeconds(-60))));
             var conf = Path.Combine(dir, "faillock.conf");
-            File.WriteAllText(conf, $"dir = {dir}\ndeny = 3\nunlock_time = 600\n");
+            // even_deny_root: CI runs as root, whom pam_faillock spares by default.
+            File.WriteAllText(conf, $"dir = {dir}\ndeny = 3\nunlock_time = 600\neven_deny_root\n");
             using var run = await LockRun.StartAsync($"""
                 wait 1500
                 {LockRun.LockKeys}

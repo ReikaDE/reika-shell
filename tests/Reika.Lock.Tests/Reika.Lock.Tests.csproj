@@ -9,6 +9,10 @@
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <EnableAotAnalyzer>false</EnableAotAnalyzer>
     <ReikaAnalyzers>false</ReikaAnalyzers>
+    <!-- A solution build builds projects outside it (the toolkit's) in
+         their default configuration, Debug; the tests run the gallery of
+         their own. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
