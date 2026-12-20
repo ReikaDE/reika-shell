@@ -106,13 +106,7 @@ public sealed class TrayTests
                     right-click {screens[1].X + row.X} {row.Y}
                     wait 60000
                     """);
-            using var shell = comp.Start(Shell, ["--no-notifications", "--no-desktop", "--no-theme-export", "--language", "en-US", "--tray-bus", bus.Address, "--power-bus", bus.Address],
-                new Dictionary<string, string> { ["XDG_CONFIG_HOME"] = folder, ["DBUS_SYSTEM_BUS_ADDRESS"] = bus.Address });
-            var lines = new ConcurrentQueue<string>();
-            shell.OutputDataReceived += (_, e) => lines.Enqueue(e.Data ?? "");
-            shell.ErrorDataReceived += (_, e) => lines.Enqueue("stderr: " + e.Data);
-            shell.BeginOutputReadLine();
-            shell.BeginErrorReadLine();
+            using var shell = StartShell(comp, bus.Address, folder, out var lines);
             using var connection = new DBusConnection(bus.Address);
             await connection.ConnectAsync();
             var item = new Item(connection, "/own", "own-menu");
@@ -151,6 +145,74 @@ public sealed class TrayTests
             Assert.True(expected.SequenceEqual(item.Calls), $"Expected {string.Join(", ", expected)} on {seen}");
             // The overflow is a popup somewhere: its expander stands for the item.
             Assert.True(hidden.Calls.SequenceEqual(["ContextMenu " + Expected(1, "TrayExpander")]), $"The hidden item, on {seen}");
+            shell.Kill();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    static Process StartShell(HeadlessCompositor comp, string bus, string settings, out ConcurrentQueue<string> output)
+    {
+        var shell = comp.Start(Shell, ["--no-notifications", "--no-desktop", "--no-theme-export", "--language", "en-US", "--tray-bus", bus, "--power-bus", bus],
+            new Dictionary<string, string> { ["XDG_CONFIG_HOME"] = settings, ["DBUS_SYSTEM_BUS_ADDRESS"] = bus });
+        var lines = output = new ConcurrentQueue<string>();
+        shell.OutputDataReceived += (_, e) => lines.Enqueue(e.Data ?? "");
+        shell.ErrorDataReceived += (_, e) => lines.Enqueue("stderr: " + e.Data);
+        shell.BeginOutputReadLine();
+        shell.BeginErrorReadLine();
+        return shell;
+    }
+
+    /// <summary>
+    /// The Tab key moves through the open overflow (settings, pin, close,
+    /// and the items), and around in it; not through the panel behind it.
+    /// </summary>
+    [Fact]
+    public async Task TheKeyboardReachesTheOverflowsItems()
+    {
+        var program = HeadlessCompositor.Program;
+        Assert.SkipWhen(program is null, "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one.");
+        Assert.SkipWhen(PrivateBus.Daemon is null, "No dbus-daemon.");
+        var folder = Directory.CreateTempSubdirectory("reika-tray-").FullName;
+        try
+        {
+            static string Tabs(int count) => string.Concat(Enumerable.Repeat("key tab\nwait 200\n", count));
+            await using var bus = await PrivateBus.StartAsync();
+            using var comp = await HeadlessCompositor.StartAsync(program, outputs: ["1000x700"],
+                settings: $"""
+                    version = 1
+
+                    [privileged]
+                    "{Shell}" = ["windows"]
+                    """,
+                script: $"""
+                    wait 10000
+                    click {1000 - ExpanderHorizontal} 680
+                    wait 1500
+                    {Tabs(4)}key return
+                    wait 1000
+                    {Tabs(5)}key return
+                    wait 1000
+                    key esc
+                    wait 60000
+                    """);
+            using var shell = StartShell(comp, bus.Address, folder, out var lines);
+            using var connection = new DBusConnection(bus.Address);
+            await connection.ConnectAsync();
+            var hidden = new Item(connection, "/hidden", "hidden-menu");
+            var own = new Item(connection, "/own", "own-menu");
+            await own.RegisterAsync();
+            await hidden.RegisterAsync();
+            var deadline = Stopwatch.StartNew();
+            while (!lines.Any(l => l.Contains("tray overflow closed", StringComparison.Ordinal)) && deadline.Elapsed < Patience && !shell.HasExited)
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+
+            var seen = $"The items: {string.Join(", ", own.Calls.Concat(hidden.Calls))}. Output:\n{string.Join('\n', lines)}";
+            Assert.True(hidden.Calls.Count == 2 && hidden.Calls.All(c => c.StartsWith("Activate ", StringComparison.Ordinal)), seen);
+            Assert.True(own.Calls.IsEmpty, seen);
+            Assert.True(lines.Any(l => l.Contains("tray overflow closed", StringComparison.Ordinal)), "Not closed by Escape. " + seen);
             shell.Kill();
         }
         finally

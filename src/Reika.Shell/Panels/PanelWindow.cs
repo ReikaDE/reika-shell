@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Reika.Shell.Settings;
@@ -270,10 +271,16 @@ sealed class PanelWindow : ShellWindow
         // Popup events come back through the window that hosts them.
         if (_keysTo is not { } popup || _passing)
             return;
-        // The focused element when it is in the popup (a menu entry the
-        // arrows moved to), else the popup.
+        // The focused element when it is in the popup, or in one that the
+        // popup opened (a list, a submenu). The panel takes the focus back
+        // when it gets the keyboard; then the popup gets it first, so that
+        // Tab moves through the popup, not the panel behind it.
         var focused = FocusManager?.GetFocusedElement() as InputElement;
-        var target = focused is Visual v && popup is Visual p && (v == p || p.IsVisualAncestorOf(v)) ? focused : popup;
+        var target = focused is not null && (focused == popup
+            || (popup is Visual p && focused is Visual v && p.IsVisualAncestorOf(v))
+            || (popup is ILogical parent && focused is ILogical child && parent.IsLogicalAncestorOf(child))) ? focused : popup;
+        if (target != focused)
+            popup.Focus();
         var copy = new KeyEventArgs
         {
             RoutedEvent = e.RoutedEvent,
