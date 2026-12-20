@@ -74,6 +74,77 @@ public sealed class NotificationTests
         }
     }
 
+    /// <summary>
+    /// Both monitors turned off and on again: a notification that comes
+    /// while there is no screen waits for one, and the panels come back.
+    /// </summary>
+    [Fact]
+    public async Task ANotificationWithoutAScreenWaitsAndThePanelsComeBack()
+    {
+        var program = HeadlessCompositor.Program;
+        Assert.SkipWhen(program is null, "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one.");
+        Assert.SkipWhen(PrivateBus.Daemon is null, "No dbus-daemon.");
+        await using var bus = await PrivateBus.StartAsync();
+        using var comp = await HeadlessCompositor.StartAsync(program!, outputs: ["1000x700", "1000x700"],
+            settings: $"""
+                version = 1
+
+                [privileged]
+                "{Resolved(Shell)}" = ["windows"]
+                """,
+            script: """
+                wait 10000
+                unplug HEADLESS-2
+                unplug HEADLESS-1
+                wait 8000
+                plug 1000x700 HEADLESS-1
+                wait 120000
+                """);
+        var output = new List<string>();
+        var started = comp.Start(Shell, ["--no-tray", "--no-audio", "--no-theme-export", "--language", "en-US", "--notifications-bus", bus.Address, "--power-bus", bus.Address],
+            new Dictionary<string, string> { ["DBUS_SYSTEM_BUS_ADDRESS"] = bus.Address });
+        started.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is { } line)
+                lock (output)
+                    output.Add(line);
+        };
+        started.ErrorDataReceived += (_, _) => { };
+        started.BeginOutputReadLine();
+        started.BeginErrorReadLine();
+        try
+        {
+            await WaitFor(output, started, l => l == "notifications: the server: this one");
+            await WaitFor(output, started, l => l.StartsWith("panel HEADLESS-1: opened", StringComparison.Ordinal));
+            await WaitFor(output, started, l => l == "panel HEADLESS-1: closed");
+            // The list of screens may come a moment after the panel closed.
+            await Task.Delay(1000, TestContext.Current.CancellationToken);
+
+            using var connection = new DBusConnection(bus.Address);
+            await connection.ConnectAsync();
+            var waiting = await NotifyAsync(connection, "Mail", 0, "Ada", "Hello", urgency: 1);
+            var gone = await NotifyAsync(connection, "Mail", 0, "Ada", "Bye", urgency: 1);
+            await WaitFor(output, started, l => l == $"notifications: {gone} waits for a screen");
+            await CloseAsync(connection, gone);
+            lock (output)
+            {
+                Assert.DoesNotContain(output, l => l.StartsWith("notifications: showing", StringComparison.Ordinal));
+                output.RemoveAll(l => l.StartsWith("panel", StringComparison.Ordinal));
+            }
+
+            await WaitFor(output, started, l => l.StartsWith("panel HEADLESS-1: opened", StringComparison.Ordinal));
+            await WaitFor(output, started, l => l == $"notifications: showing {waiting}");
+            await WaitFor(output, started, l => l.StartsWith("notifications: cards opened", StringComparison.Ordinal));
+        }
+        finally
+        {
+            if (!started.HasExited)
+                started.Kill();
+            started.WaitForExit();
+            started.Dispose();
+        }
+    }
+
     internal static Task<uint> NotifyAsync(DBusConnection connection, string app, uint replaces, string summary, string body, byte urgency)
     {
         MessageBuffer message;

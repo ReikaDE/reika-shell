@@ -3,6 +3,7 @@
 
 using Avalonia.Threading;
 using Reika.Services.Notifications;
+using Reika.Shell.Surfaces;
 
 namespace Reika.Shell.Notifications;
 
@@ -11,7 +12,8 @@ namespace Reika.Shell.Notifications;
 /// <c>--notifications-bus ADDRESS</c>; none with <c>--no-notifications</c>),
 /// the cards on screen, and the history since it was last cleared, newest
 /// first. Do not disturb keeps every card but critical ones off the
-/// screen; they still go into the history. Use on the UI thread.
+/// screen; they still go into the history. While no monitor is connected,
+/// the newest wait for one. Use on the UI thread.
 /// </summary>
 static class NotificationCenter
 {
@@ -27,6 +29,9 @@ static class NotificationCenter
     static NotificationServer? _server;
     static readonly List<Notification> s_history = [];
     static NotificationStack? _stack;
+
+    /// <summary>Came while there was no screen, oldest first; <see cref="MaxCards"/> at most.</summary>
+    static readonly List<Notification> s_waiting = [];
 
     /// <summary>The history, newest first.</summary>
     public static IReadOnlyList<Notification> History => s_history;
@@ -64,6 +69,7 @@ static class NotificationCenter
         server.Notified += (_, e) => Add(e.Notification, e.Replaces);
         server.Withdrawn += (_, id) => Remove(id, "withdrawn");
         _server = server;
+        ShellOutputs.Changed += (_, _) => ShowWaiting();
         Log.Run(Started(server, address), "notifications");
     }
 
@@ -105,9 +111,35 @@ static class NotificationCenter
             _stack?.Remove(notification.Id);
             Expire(notification.Id);
         }
+        else if (ShellOutputs.Current.Count == 0)
+            Wait(notification);
         else if (!HistoryOpen)
             Stack().Show(notification);
         Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Keeps it for the next screen, with no time running; the oldest that may go makes room.</summary>
+    static void Wait(Notification notification)
+    {
+        s_waiting.RemoveAll(n => n.Id == notification.Id);
+        s_waiting.Add(notification);
+        Log.Write($"notifications: {notification.Id} waits for a screen");
+        if (s_waiting.Count > MaxCards)
+        {
+            var oldest = s_waiting.Find(n => n.Urgency != NotificationUrgency.Critical) ?? s_waiting[0];
+            s_waiting.Remove(oldest);
+            Expire(oldest.Id);
+        }
+    }
+
+    static void ShowWaiting()
+    {
+        if (s_waiting.Count == 0 || ShellOutputs.Current.Count == 0)
+            return;
+        var waiting = s_waiting.ToList();
+        s_waiting.Clear();
+        foreach (var n in waiting)
+            Stack().Show(n);
     }
 
     static NotificationStack Stack()
@@ -129,6 +161,7 @@ static class NotificationCenter
     static void Remove(uint id, string why)
     {
         _stack?.Remove(id);
+        s_waiting.RemoveAll(n => n.Id == id);
         if (s_history.RemoveAll(n => n.Id == id) > 0)
             Changed?.Invoke(null, EventArgs.Empty);
         Log.Write($"notifications: {why} {id}");
@@ -150,6 +183,7 @@ static class NotificationCenter
         foreach (var n in s_history.ToList())
             _server?.Close(n.Id, NotificationCloseReason.Dismissed);
         s_history.Clear();
+        s_waiting.Clear();
         Unread = 0;
         Log.Write("notifications: cleared");
         Changed?.Invoke(null, EventArgs.Empty);
@@ -203,6 +237,14 @@ static class NotificationCenter
             return;
         DoNotDisturb = on;
         Log.Write($"notifications: do not disturb {(on ? "on" : "off")}");
+        if (on)
+        {
+            foreach (var n in s_waiting.Where(n => n.Urgency != NotificationUrgency.Critical).ToList())
+            {
+                s_waiting.Remove(n);
+                Expire(n.Id);
+            }
+        }
         if (on && _stack is { } stack)
         {
             foreach (var n in stack.Shown.Where(n => n.Urgency != NotificationUrgency.Critical).ToList())
