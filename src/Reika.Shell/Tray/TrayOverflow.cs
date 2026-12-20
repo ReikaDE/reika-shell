@@ -42,7 +42,7 @@ sealed class TrayOverflow
     {
         _panel = panel;
         _tray = tray;
-        _menus = new TrayMenus(panel);
+        _menus = new TrayMenus(panel, stands: at);
         _settingsButton = HeaderButton("TraySettings", "settings", () => Strings.ShellTraySettings);
         _settingsButton.Click += (_, _) =>
         {
@@ -194,7 +194,7 @@ sealed class TrayOverflow
             if (e.InitialPressMouseButton == MouseButton.Right)
                 Log.Run(_menus.OpenAsync(item, row), "tray");
             else if (e.InitialPressMouseButton == MouseButton.Middle)
-                Log.Run(item.SecondaryActivateAsync(), "tray");
+                Log.Run(_menus.SecondaryActivateAsync(item, row), "tray");
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         return row;
     }

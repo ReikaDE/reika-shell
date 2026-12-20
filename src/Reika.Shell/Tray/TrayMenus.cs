@@ -13,7 +13,10 @@ namespace Reika.Shell.Tray;
 /// its entries if the program answers quickly, as it usually does;
 /// otherwise at once with a loading entry, which the entries then replace.
 /// </summary>
-sealed class TrayMenus(PanelWindow panel)
+/// <param name="panel">The panel the items are in.</param>
+/// <param name="stands">What stands for the items in the panel when they are
+/// not in it themselves: the overflow's expander.</param>
+sealed class TrayMenus(PanelWindow panel, Control? stands = null)
 {
     static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(150);
 
@@ -28,15 +31,34 @@ sealed class TrayMenus(PanelWindow panel)
     public async Task ActivateAsync(TrayItem item, Control at)
     {
         Log(item, "click");
-        if (item.ItemIsMenu || await item.ActivateAsync() == TrayActivation.ShowMenu)
+        var (x, y) = PlaceFor(at);
+        if (item.ItemIsMenu || await item.ActivateAsync(x, y) == TrayActivation.ShowMenu)
             await OpenAsync(item, at);
+    }
+
+    /// <summary>What a middle click does.</summary>
+    public Task SecondaryActivateAsync(TrayItem item, Control at)
+    {
+        var (x, y) = PlaceFor(at);
+        return item.SecondaryActivateAsync(x, y);
+    }
+
+    /// <summary>
+    /// Where a program shows what it opens itself: without it, at the top
+    /// left of the first screen.
+    /// </summary>
+    (int X, int Y) PlaceFor(Control at)
+    {
+        var place = panel.PlaceOf(stands ?? at);
+        return (place.X, place.Y);
     }
 
     public async Task OpenAsync(TrayItem item, Control at)
     {
         _open?.Hide();
         var took = Stopwatch.StartNew();
-        var asking = item.GetMenuAsync();
+        var (x, y) = PlaceFor(at);
+        var asking = item.GetMenuAsync(x, y);
         MenuFlyout? loading = null;
         var closed = false;
         if (await Task.WhenAny(asking, Task.Delay(Quick)) != asking)
@@ -52,6 +74,7 @@ sealed class TrayMenus(PanelWindow panel)
         if (answer.State == TrayMenuState.ShownByItem)
         {
             loading?.Hide();
+            Log(item, $"shows its own menu, at {x},{y}");
             return;
         }
         // The loading menu is filled where it is; it grows away from the panel.

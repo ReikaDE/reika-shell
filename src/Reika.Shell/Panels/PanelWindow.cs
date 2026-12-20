@@ -167,6 +167,31 @@ sealed class PanelWindow : ShellWindow
         Log(hidden ? "hidden" : "shown");
     }
 
+    /// <summary>
+    /// Where a control of the panel is on the whole desktop, in logical
+    /// pixels: its middle, on the panel's side toward the desktop. For
+    /// programs that place something of their own there. Wayland does not
+    /// tell a surface where it is, but the panel fills its screen's edge.
+    /// </summary>
+    public PixelPoint PlaceOf(Control control)
+    {
+        var screen = Screens.All.FirstOrDefault(s => s.DisplayName == OutputName)?.Bounds ?? default;
+        var middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), this) ?? default;
+        return PlaceOn(screen, Edge, Thickness, middle);
+    }
+
+    internal static PixelPoint PlaceOn(PixelRect screen, PanelEdge edge, int thickness, Point middle)
+    {
+        var (x, y) = ((int)Math.Round(middle.X), (int)Math.Round(middle.Y));
+        return screen.Position + edge switch
+        {
+            PanelEdge.Top => new PixelPoint(x, thickness),
+            PanelEdge.Left => new PixelPoint(thickness, y),
+            PanelEdge.Right => new PixelPoint(screen.Width - thickness, y),
+            _ => new PixelPoint(x, screen.Height - thickness),
+        };
+    }
+
     /// <summary>A margin of this size on the panel's edge.</summary>
     static Thickness Margins(PanelEdge edge, double size) => edge switch
     {

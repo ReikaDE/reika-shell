@@ -55,7 +55,7 @@ sealed class TrayButton : Button
             if (e.InitialPressMouseButton == MouseButton.Right)
                 Log.Run(_menus.OpenAsync(Item, this), "tray");
             else if (e.InitialPressMouseButton == MouseButton.Middle)
-                Log.Run(Item.SecondaryActivateAsync(), "tray");
+                Log.Run(_menus.SecondaryActivateAsync(Item, this), "tray");
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         PointerWheelChanged += (_, e) =>
         {
