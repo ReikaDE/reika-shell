@@ -28,13 +28,14 @@ sealed class CalendarPopup
     readonly AppletPopup _applet;
     DateTime _month;
     DateTime _selected;
+    DateTime _today;
 
     public CalendarPopup(PanelWindow panel, Control at)
     {
         _panel = panel;
         var today = ClockButton.Now().Date;
         _month = new DateTime(today.Year, today.Month, 1);
-        _selected = today;
+        _selected = _today = today;
         _applet = new AppletPopup { Name = "Calendar", Icon = "clock", Width = 380, Focusable = true };
         _applet.Bind(HeaderedContentControl.HeaderProperty, L.Observe(() => Strings.ShellCalendar));
         _applet.CloseRequested += (_, _) => Close();
@@ -94,6 +95,17 @@ sealed class CalendarPopup
     {
         var culture = L.Culture;
         var now = ClockButton.Now();
+        if (now.Date != _today)
+        {
+            // Midnight, or another time zone: today stays chosen, in view.
+            if (_selected == _today)
+            {
+                if (_month.Year == _today.Year && _month.Month == _today.Month)
+                    _month = new DateTime(now.Year, now.Month, 1);
+                _selected = now.Date;
+            }
+            _today = now.Date;
+        }
         var body = new StackPanel { Spacing = 8 };
 
         // The time and the date.

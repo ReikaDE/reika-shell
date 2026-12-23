@@ -84,6 +84,49 @@ public sealed class BusTests
     }
 
     [Fact]
+    public async Task TheClockFollowsTheTimeZone()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        Assert.SkipWhen(PrivateBus.Daemon is null, "No dbus-daemon.");
+        await using var bus = await PrivateBus.StartAsync();
+        using var connection = new DBusConnection(bus.Address);
+        await connection.ConnectAsync();
+        var time = new TimeStandIn(connection);
+        connection.AddMethodHandler(time);
+        await connection.RequestNameAsync(TimeStandIn.Name);
+        var folder = Directory.CreateTempSubdirectory("reika-lock-zone-").FullName;
+        try
+        {
+            var local = Path.Combine(folder, "localtime");
+            File.CreateSymbolicLink(local, "/usr/share/zoneinfo/America/New_York");
+            using var run = await LockRun.StartAsync($"wait 1500\n{LockRun.LockKeys}\nwait 120000", ["1280x720"],
+                $"--power-bus '{bus.Address}'", audit: true, zoneFile: local);
+            await run.WaitForLock("lock: locked (HEADLESS-1)");
+            // Nepal is 45 minutes off New York's clock.
+            // The hours and the minutes are texts of their own.
+            static bool Has(LockRun r, DateTime time, string format) => r.LockLines.Contains(
+                "text: ok HEADLESS-1: " + time.ToString(format, System.Globalization.CultureInfo.InvariantCulture));
+            static bool Shown(LockRun r, int offset) => new[] { 0, -1 }.Select(m => DateTime.UtcNow.AddMinutes(offset + m))
+                .Any(t => Has(r, t, "HH") && Has(r, t, "mm"));
+            await run.WaitFor("a clock", r => r.LockLines.Any(l => l.StartsWith("text: ", StringComparison.Ordinal)));
+            // Until timedated has answered, a change would only be the first news.
+            await Task.Delay(1500, TestContext.Current.CancellationToken);
+            Assert.False(Shown(run, 345));
+
+            File.Delete(local);
+            File.CreateSymbolicLink(local, "/usr/share/zoneinfo/Asia/Kathmandu");
+            time.Zone = "Asia/Kathmandu";
+            time.Changed();
+            await run.WaitForLock("time: the time zone changed");
+            await run.WaitFor("Kathmandu's time", r => Shown(r, 345));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task TheLockShowsNowPlayingAndOnlyTheCountOfNotifications()
     {
         Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");

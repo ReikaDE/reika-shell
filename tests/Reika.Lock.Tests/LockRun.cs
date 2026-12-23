@@ -47,15 +47,16 @@ sealed partial class LockRun : IDisposable
     /// the script is the test's folder, <c>{lock}</c> the command that starts
     /// another lock (logging to the same file). The lock speaks
     /// <paramref name="language"/>; with <paramref name="audit"/>, it lists its
-    /// texts (<c>REIKA_TEXT_AUDIT</c>).
+    /// texts (<c>REIKA_TEXT_AUDIT</c>). <paramref name="zoneFile"/> is its
+    /// <c>/etc/localtime</c>.
     /// </summary>
     public static async Task<LockRun> StartAsync(string script, string[]? outputs = null, string extra = "",
-        string language = "en-US", bool audit = false)
+        string language = "en-US", bool audit = false, string? zoneFile = null)
     {
         var folder = Directory.CreateTempSubdirectory("reika-lock-test-").FullName;
         var log = Path.Combine(folder, "lock.log");
         File.WriteAllText(log, "");
-        var command = $"exec {(audit ? "env REIKA_TEXT_AUDIT=1 " : "")}'{Lock}' --no-power --language {language} {extra} >> '{log}' 2>&1";
+        var command = $"exec {(audit ? "env REIKA_TEXT_AUDIT=1 " : "")}{(zoneFile is null ? "" : $"env TZ='{zoneFile}' ")}'{Lock}' --no-power --language {language} {extra} >> '{log}' 2>&1";
         var settings = $"""
             version = 1
 

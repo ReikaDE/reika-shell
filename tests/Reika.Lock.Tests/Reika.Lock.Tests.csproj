@@ -28,6 +28,7 @@
     <ProjectReference Include="$(ReikaToolkitDir)/samples/Reika.Gallery/Reika.Gallery.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="$(ReikaToolkitDir)/tests/Reika.UI.Tests/HeadlessCompositor.cs" Link="HeadlessCompositor.cs" />
     <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/PrivateBus.cs" Link="PrivateBus.cs" />
+    <Compile Include="$(ReikaToolkitDir)/tests/Reika.Services.Tests/NetworkStandIns.cs" Link="NetworkStandIns.cs" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

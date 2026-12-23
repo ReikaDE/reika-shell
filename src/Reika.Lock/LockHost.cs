@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Reika.Services.Power;
+using Reika.Services.Time;
 using Reika.Shell.Settings;
 using Reika.Shell.Surfaces;
 using Tmds.DBus.Protocol;
@@ -39,6 +40,7 @@ static class LockHost
     static NowPlaying? _media;
     static UnreadCount? _unread;
     static PowerService? _power;
+    static TimeService? _time;
     static DBusConnection? _bus;
     // Kept, or the handlers go with them.
     static PosixSignalRegistration[] _signals = [];
@@ -103,6 +105,7 @@ static class LockHost
 
         // What the bottom bar and now playing need; none of it is needed to unlock.
         StartPower(args);
+        StartTime(args);
         Log.Run(StartSessionBusAsync(Program.Option(args, "--session-bus") ?? DBusAddress.Session), "lock: session bus");
     }
 
@@ -418,6 +421,22 @@ static class LockHost
         Log.Run(StartedPower(power), "power");
     }
 
+    /// <summary>The clock follows the computer's time zone, which .NET reads only once.</summary>
+    static void StartTime(string[] args)
+    {
+        var zone = "";
+        var time = new TimeService(Program.Option(args, "--power-bus"), SynchronizationContext.Current);
+        time.Diagnostic += (_, what) => Log.Write($"time: {what}");
+        time.Changed += (_, _) =>
+        {
+            if (zone.Length > 0 && time.State.Zone != zone)
+                Log.Write("time: the time zone changed");
+            zone = time.State.Zone;
+        };
+        _time = time;
+        Log.Run(time.StartAsync(), "time");
+    }
+
     static async Task StartedPower(PowerService power)
     {
         if (!await power.StartAsync())
@@ -469,6 +488,8 @@ static class LockHost
         _logins?.Dispose();
         if (_power is { } power)
             _ = power.DisposeAsync();
+        if (_time is { } time)
+            _ = time.DisposeAsync();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown(code);
         else
