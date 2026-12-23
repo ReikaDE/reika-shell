@@ -210,6 +210,7 @@ static class ShellHost
         SettingsApp.Start(args);
         Audio.ShellAudio.Start(args);
         Power.ShellPower.Start(args);
+        Network.ShellNetwork.Start(args);
         Power.PowerHost.Start(args);
         Auth.AuthHost.Start(args, Power.PowerHost.Logins);
         Osd.OsdHost.Start(args);
@@ -363,6 +364,7 @@ static class ShellHost
         Osd.OsdHost.Stop();
         Audio.ShellAudio.Stop();
         Power.ShellPower.Stop();
+        Network.ShellNetwork.Stop();
         Notifications.NotificationCenter.Stop();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown(code);

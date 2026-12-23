@@ -12,6 +12,16 @@ client of `reika-comp` (the `windows` group, which the compositor gives
 `~/.config/reika/shell/shell.toml`; `src/Reika.Shell/Resources/shell.toml`
 documents every setting.
 
+The network icon and its applet work through NetworkManager, and the icon
+is hidden where that does not run: the networks in range, joining one
+(also a hidden one), Wi-Fi, and airplane mode. Networks that ask for an
+account (802.1X) are listed, but cannot be joined there yet. Passwords
+are kept in NetworkManager's own files, never by the shell. When a
+network wants you to sign in, a notification and the applet offer to open
+its page; it never opens by itself. Where Tailscale is installed, the VPN
+button turns it on and off; that needs `sudo tailscale set
+--operator=$USER` once, which the applet shows when it is missing.
+
 Where `reika-settings` is installed, the shell links to its pages: the
 volume and power applets' footers (Sound, Power), a right click on the
 panel where it has no button (Panel & taskbar), and a right click on the

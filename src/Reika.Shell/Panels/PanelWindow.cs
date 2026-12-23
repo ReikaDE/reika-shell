@@ -72,7 +72,8 @@ sealed class PanelWindow : ShellWindow
             // From the far end inward: the clock, the tray, the pager.
             Clock = new ClockButton(this) { [DockPanel.DockProperty] = end };
             _row.Children.Add(Clock);
-            // Reika's own items after other programs': volume, power, the bell.
+            // Reika's own items after other programs': the network, volume,
+            // power, the bell.
             var own = vertical ? new Thickness(0, 0, 0, 2) : new Thickness(0, 0, 2, 0);
             Bell = new Notifications.BellButton(this) { [DockPanel.DockProperty] = end, Margin = own };
             _row.Children.Add(Bell);
@@ -82,6 +83,11 @@ sealed class PanelWindow : ShellWindow
             {
                 Volume = new Audio.VolumeButton(this, mixer) { [DockPanel.DockProperty] = end, Margin = own };
                 _row.Children.Add(Volume);
+            }
+            if (Shell.Network.ShellNetwork.Service is { } network)
+            {
+                Network = new Shell.Network.NetworkButton(this, network, Shell.Network.ShellNetwork.Radios) { [DockPanel.DockProperty] = end, Margin = own };
+                _row.Children.Add(Network);
             }
             TrayStrip = new Tray.TrayStrip(this, ShellHost.Tray) { [DockPanel.DockProperty] = end };
             _row.Children.Add(TrayStrip);
@@ -225,6 +231,8 @@ sealed class PanelWindow : ShellWindow
     public Power.BatteryButton? Battery { get; }
 
     public Audio.VolumeButton? Volume { get; }
+
+    public Network.NetworkButton? Network { get; }
 
     public Pager? Pager { get; }
 

@@ -68,10 +68,21 @@ static class NotificationCenter
         server.Diagnostic += (_, what) => Log.Write($"notifications: {what}");
         server.Notified += (_, e) => Add(e.Notification, e.Replaces);
         server.Withdrawn += (_, id) => Remove(id, "withdrawn");
+        server.OwnInvoked += (id, key) => OwnInvoked?.Invoke(id, key);
         _server = server;
         ShellOutputs.Changed += (_, _) => ShowWaiting();
         Log.Run(Started(server, address), "notifications");
     }
+
+    /// <summary>The user chose a button of one of the shell's own: its ID and the button's key.</summary>
+    public static event Action<uint, string>? OwnInvoked;
+
+    /// <summary>Shows one of the shell's own.</summary>
+    /// <returns>Its ID; 0 without a server.</returns>
+    public static uint Show(Notification notification) => _server?.Show(notification) ?? 0;
+
+    /// <summary>Takes one of the shell's own away, also from the history.</summary>
+    public static void Withdraw(uint id) => _server?.Withdraw(id);
 
     static ShellExport? _export;
 
