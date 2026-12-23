@@ -43,14 +43,14 @@ sealed class TrayOverflow
         _panel = panel;
         _tray = tray;
         _menus = new TrayMenus(panel, stands: at);
-        _settingsButton = HeaderButton("TraySettings", "settings", () => Strings.ShellTraySettings);
+        _settingsButton = Ui.HeaderButton("TraySettings", "settings", () => Strings.ShellTraySettings);
         _settingsButton.Click += (_, _) =>
         {
             _settings = !_settings;
             _settingsButton.Classes.Set("on", _settings);
             Refresh();
         };
-        _pinButton = HeaderButton("TrayPin", "pin", () => Strings.ShellTrayPin);
+        _pinButton = Ui.HeaderButton("TrayPin", "pin", () => Strings.ShellTrayPin);
         _pinButton.Click += (_, _) => Pin(!_pinned);
         _applet = new AppletPopup
         {
@@ -233,14 +233,5 @@ sealed class TrayOverflow
                 new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) },
             },
         };
-    }
-
-    static Button HeaderButton(string name, string glyph, Func<string> tip)
-    {
-        var button = new Button { Name = name, Content = new Icon { Glyph = glyph, Size = 14 } };
-        button.Res(StyledElement.ThemeProperty, "Reika.HeaderButton");
-        button.Bind(ToolTip.TipProperty, L.Observe(tip));
-        button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, L.Observe(tip));
-        return button;
     }
 }

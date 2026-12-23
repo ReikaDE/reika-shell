@@ -21,6 +21,7 @@ abstract class ShellApplet
     readonly Popup _popup;
     readonly string _logName;
     Button? _settings;
+    Button? _gear;
 
     protected ShellApplet(PanelWindow panel, Control at, string name, string icon, double width, Func<string> title, string logName)
     {
@@ -82,6 +83,8 @@ abstract class ShellApplet
     {
         if (_settings is not null)
             Applet.Footer = SettingsApp.Installed ? _settings : null;
+        if (_gear is not null)
+            Applet.Actions = SettingsApp.Installed ? _gear : null;
         Panel.PopupOpened();
         ((ISetLogicalParent)_popup).SetParent(Panel);
         _popup.IsOpen = true;
@@ -92,6 +95,17 @@ abstract class ShellApplet
     /// <summary>A link to a page of the settings app in the footer, while the app is there.</summary>
     protected void SettingsLink(string name, string page, Func<string> label)
         => _settings = SettingsApp.Link(name, page, label, Close);
+
+    /// <summary>The same as a gear in the header, for an applet that needs its footer.</summary>
+    protected void SettingsGear(string name, string page, Func<string> label)
+    {
+        _gear = Ui.HeaderButton(name, "settings", label);
+        _gear.Click += (_, _) =>
+        {
+            Close();
+            SettingsApp.Open(page);
+        };
+    }
 
     /// <summary>Shown: start following what it shows.</summary>
     protected virtual void OnOpened()

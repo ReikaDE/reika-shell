@@ -56,6 +56,7 @@ sealed class NetworkApplet : ShellApplet
         _network = network;
         _radios = radios;
         _tailscale = tailscale;
+        SettingsGear("NetworkSettings", "network", () => Strings.NetworkSettings);
         _wifi.Asked += (_, on) => Log.Run(_network.SetWifiAsync(on), "Wi-Fi");
         _airplane.Asked += (_, on) => ShellNetwork.SetAirplane(on);
         _vpn.Asked += (_, on) => Log.Run(SetVpnAsync(on), "tailscale");

@@ -78,12 +78,12 @@ public sealed class NetworkTests
     [Fact]
     public async Task JoinsAHiddenNetworkWithTheKeyboard()
     {
-        // Close, then the footer's link, as Tab goes.
+        // The gear, Close, then the footer's link, as Tab goes.
         await using var run = await Run.StartAsync("hidden", Language, $"""
             wait 7000
             click {Button(Language)} {Y}
             wait 1500
-            {Keys("tab", 2)}
+            {Keys("tab", 3)}
             screenshot SHOTS/network-focus.png
             key enter
             wait 600
@@ -103,10 +103,27 @@ public sealed class NetworkTests
     }
 
     [Fact]
+    public async Task TheGearOpensTheSettings()
+    {
+        await using var run = await Run.StartAsync("gear", Language, $"""
+            wait 7000
+            click {Button(Language)} {Y}
+            wait 1500
+            key tab
+            wait 200
+            screenshot SHOTS/network-gear.png
+            key enter
+            wait 60000
+            """);
+        await run.UntilFileAsync("settings-asked", "--page network\n");
+        await run.UntilAsync(l => l.EndsWith("network closed", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task TogglesSayWhatIsAndSignInOpensThePage()
     {
         // The notification's button; then airplane mode and the VPN with the
-        // keyboard: Close, the footer's link, the toggles.
+        // keyboard: the gear, Close, the footer's link, the toggles.
         await using var run = await Run.StartAsync("toggles", Language, $"""
             wait 7000
             screenshot SHOTS/network-sign-in.png
@@ -114,7 +131,7 @@ public sealed class NetworkTests
             wait 1000
             click {Button(Language)} {Y}
             wait 1500
-            {Keys("tab", 4)}
+            {Keys("tab", 5)}
             key enter
             wait 1000
             key tab
@@ -173,7 +190,7 @@ public sealed class NetworkTests
             wait 7000
             click {Button(language)} {Y}
             wait 1500
-            {Keys("tab", 5)}
+            {Keys("tab", 6)}
             key enter
             wait 1500
             screenshot SHOTS/text-{language}-1.png
@@ -196,7 +213,7 @@ public sealed class NetworkTests
             wait 1000
             click {Button(language)} {Y}
             wait 1000
-            {Keys("tab", 2)}
+            {Keys("tab", 3)}
             key enter
             wait 1000
             screenshot SHOTS/text-{language}-4.png
@@ -336,6 +353,7 @@ public sealed class NetworkTests
                     echo 'Access denied: prefs write access denied' >&2
                     exit 1
                     """);
+                run.Script("reika-settings", "echo \"$*\" >> \"$(dirname \"$0\")/settings-asked\"");
                 run.Script("xdg-open", "echo \"$@\" >> \"$(dirname \"$0\")/opened\"");
 
                 // The same space on the screen at every scale.
@@ -360,7 +378,7 @@ public sealed class NetworkTests
                 run._shell = run._compositor.Start(Shell, ["--no-tray", "--no-audio", "--no-polkit", "--no-power-key", "--no-theme-export",
                     "--language", language, .. theme, "--notifications-bus", run._bus.Address, "--power-bus", run._bus.Address,
                     "--network-bus", run._bus.Address, "--rfkill", Path.Combine(run._folder, "rfkill"),
-                    "--tailscale", Path.Combine(run._folder, "tailscale")], environment);
+                    "--tailscale", Path.Combine(run._folder, "tailscale"), "--settings", Path.Combine(run._folder, "reika-settings")], environment);
                 run._shell.OutputDataReceived += run.Heard;
                 run._shell.ErrorDataReceived += run.Heard;
                 run._shell.BeginOutputReadLine();

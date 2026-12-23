@@ -7,6 +7,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Reika.UI.Controls;
+using L = Reika.Localization.Localization;
 
 namespace Reika.Shell;
 
@@ -36,6 +38,16 @@ static class Ui
 
     /// <summary>A brush token's current brush.</summary>
     public static IBrush? BrushOf(this Control control, string token) => control.Find<IBrush>(Brush(token));
+
+    /// <summary>A small button for a popup's header: a glyph, with its name as tooltip.</summary>
+    public static Button HeaderButton(string name, string glyph, Func<string> tip)
+    {
+        var button = new Button { Name = name, Content = new Icon { Glyph = glyph, Size = 14 } };
+        button.Res(StyledElement.ThemeProperty, "Reika.HeaderButton");
+        button.Bind(ToolTip.TipProperty, L.Observe(tip));
+        button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, L.Observe(tip));
+        return button;
+    }
 
     /// <summary>
     /// Puts the keyboard focus in an open menu, so Escape and the arrows

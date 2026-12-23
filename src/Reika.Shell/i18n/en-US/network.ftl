@@ -4,6 +4,8 @@
 # The network applet (the tray's network icon).
 
 network = Network
+# The gear, which opens the page in the settings app.
+network-settings = Network settings
 
 ## The toggles, with their state below. The words are short: three toggles
 ## share the applet's width.

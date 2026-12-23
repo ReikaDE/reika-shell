@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 ReikaDE contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# ネットワークアプレット。
+
 network = ネットワーク
+network-settings = ネットワークの設定
 
 network-wifi = Wi-Fi
 network-airplane = 機内モード
