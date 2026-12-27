@@ -45,12 +45,14 @@ sealed class ClockButton : Button
         L.LanguageChanged += OnLanguage;
         ShellHost.SettingsChanged += OnLanguage;
         ShellTime.ZoneChanged += OnLanguage;
+        ShellTime.Woke += OnLanguage;
         panel.Closed += (_, _) =>
         {
             _timer.Stop();
             L.LanguageChanged -= OnLanguage;
             ShellHost.SettingsChanged -= OnLanguage;
             ShellTime.ZoneChanged -= OnLanguage;
+            ShellTime.Woke -= OnLanguage;
         };
         Update();
     }
