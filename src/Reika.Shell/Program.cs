@@ -24,7 +24,7 @@ namespace Reika.Shell;
 /// starts no polkit agent, and <c>--no-power-key</c> leaves the power key
 /// to logind. <c>--settings PROGRAM</c> is the settings app that its links
 /// open (<c>reika-settings</c>). <c>--no-network</c> leaves the network
-/// item out.
+/// item out, and <c>--no-bluetooth</c> the Bluetooth item.
 /// </summary>
 public static class Program
 {

@@ -35,6 +35,7 @@ checkdepends=(dbus)
 optdepends=('reika-settings: the links to its pages in the applets and menus'
             'xdg-utils: opening files on the desktop, and sign-in pages of networks'
             'networkmanager: the network icon and its applet'
+            'bluez: the Bluetooth icon and its applet, with bluetooth.service turned on'
             'tailscale: the VPN button of the network applet'
             'gnome-themes-extra: GTK 3 programs that follow a dark theme'
             'fcitx5: input methods in the launcher'

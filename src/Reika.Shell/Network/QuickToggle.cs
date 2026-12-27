@@ -15,6 +15,7 @@ namespace Reika.Shell.Network;
 /// </summary>
 sealed class QuickToggle : ToggleButton
 {
+    readonly Icon _icon;
     readonly TextBlock _label = new() { FontWeight = FontWeight.SemiBold, FontSize = 13, LineHeight = 16, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _state = new() { FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap };
 
@@ -22,16 +23,22 @@ sealed class QuickToggle : ToggleButton
     {
         Name = name;
         this.Res(ThemeProperty, "Reika.Shell.QuickToggle");
+        _icon = new Icon { Glyph = glyph, Size = 18, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         _label.Res(TextBlock.ForegroundProperty, Ui.Brush("ink"));
         Content = new StackPanel
         {
             Spacing = 6,
             Children =
             {
-                new Icon { Glyph = glyph, Size = 18, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left },
+                _icon,
                 new StackPanel { Children = { _label, _state } },
             },
         };
+    }
+
+    public string? Glyph
+    {
+        set => _icon.Glyph = value;
     }
 
     /// <summary>A click: the user wants it on (true) or off.</summary>

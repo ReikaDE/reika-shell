@@ -212,6 +212,8 @@ static class ShellHost
         Power.ShellPower.Start(args);
         ShellTime.Start(args);
         Network.ShellNetwork.Start(args);
+        // After the network, whose radio switch it uses.
+        Bluetooth.ShellBluetooth.Start(args);
         Power.PowerHost.Start(args);
         Auth.AuthHost.Start(args, Power.PowerHost.Logins);
         Osd.OsdHost.Start(args);
@@ -366,6 +368,7 @@ static class ShellHost
         Audio.ShellAudio.Stop();
         Power.ShellPower.Stop();
         ShellTime.Stop();
+        Bluetooth.ShellBluetooth.Stop();
         Network.ShellNetwork.Stop();
         Notifications.NotificationCenter.Stop();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

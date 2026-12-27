@@ -18,9 +18,9 @@ public sealed partial class CatalogTests
     private static partial Regex Variable();
 
     /// <summary>Each message and the variables it uses.</summary>
-    static Dictionary<string, SortedSet<string>> Messages(string language)
+    static Dictionary<string, SortedSet<string>> Messages(string language, string catalog)
     {
-        var text = File.ReadAllText(Path.Combine(Folder, language, "shell.ftl"));
+        var text = File.ReadAllText(Path.Combine(Folder, language, catalog));
         var starts = Message().Matches(text).ToList();
         var result = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         for (var i = 0; i < starts.Count; i++)
@@ -34,11 +34,14 @@ public sealed partial class CatalogTests
         return result;
     }
 
-    [Fact]
-    public void JapaneseHasEveryMessageWithTheSameVariables()
+    public static TheoryData<string> Catalogs => [.. Directory.GetFiles(Path.Combine(Folder, "en-US"), "*.ftl").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
+
+    [Theory]
+    [MemberData(nameof(Catalogs))]
+    public void JapaneseHasEveryMessageWithTheSameVariables(string catalog)
     {
-        var english = Messages("en-US");
-        var japanese = Messages("ja-JP");
+        var english = Messages("en-US", catalog);
+        var japanese = Messages("ja-JP", catalog);
         Assert.NotEmpty(english);
         Assert.Empty(english.Keys.Except(japanese.Keys));
         Assert.Empty(japanese.Keys.Except(english.Keys));
