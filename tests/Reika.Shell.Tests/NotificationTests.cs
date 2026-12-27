@@ -51,19 +51,27 @@ public sealed class NotificationTests
 
             using var connection = new DBusConnection(bus.Address);
             await connection.ConnectAsync();
+            await WaitFor(output, started, l => l == "notifications: the count is exported");
             var critical = await NotifyAsync(connection, "Backup", 0, "Backup failed", "The disk is full.", urgency: 2);
             var normal = await NotifyAsync(connection, "Mail", 0, "Ada", "Hello", urgency: 1);
             await WaitFor(output, started, l => l == $"notifications: showing {critical}, {normal}");
+            await UnreadIsAsync(connection, 2);
 
             // A replacement keeps the id and the card.
             var replaced = await NotifyAsync(connection, "Mail", normal, "Ada", "Hello again", urgency: 1);
             Assert.Equal(normal, replaced);
             await WaitFor(output, started, l => l == $"notifications: replaced {normal} from Mail, normal");
+            await UnreadIsAsync(connection, 2);
 
             // Its program closes it: off the screen and out of the history.
             await CloseAsync(connection, normal);
             await WaitFor(output, started, l => l == $"notifications: withdrawn {normal}");
             await WaitFor(output, started, l => l == $"notifications: showing {critical}");
+            // What is gone is not unread: the bell's dot and the lock screen's count.
+            await UnreadIsAsync(connection, 1);
+            await CloseAsync(connection, critical);
+            await WaitFor(output, started, l => l == $"notifications: withdrawn {critical}");
+            await UnreadIsAsync(connection, 0);
         }
         finally
         {
@@ -180,6 +188,26 @@ public sealed class NotificationTests
             message = writer.CreateMessage();
         }
         return connection.CallMethodAsync(message);
+    }
+
+    /// <summary>The unread count the shell gives the lock screen becomes this.</summary>
+    static async Task UnreadIsAsync(DBusConnection connection, uint expected)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            MessageBuffer message;
+            using (var writer = connection.GetMessageWriter())
+            {
+                writer.WriteMethodCallHeader("org.reika.Shell", "/org/reika/Shell", "org.reika.Shell.Notifications", "GetUnread");
+                message = writer.CreateMessage();
+            }
+            var unread = await connection.CallMethodAsync(message, static (Message m, object? _) => m.GetBodyReader().ReadUInt32(), null);
+            if (unread == expected)
+                return;
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5), $"{unread} unread, not {expected}");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
     }
 
     static async Task WaitFor(List<string> output, Process process, Func<string, bool> match)

@@ -36,8 +36,11 @@ static class NotificationCenter
     /// <summary>The history, newest first.</summary>
     public static IReadOnlyList<Notification> History => s_history;
 
-    /// <summary>How many came since the history was last opened.</summary>
-    public static int Unread { get; private set; }
+    /// <summary>The IDs of those in the history that came since it was last opened.</summary>
+    static readonly HashSet<uint> s_unread = [];
+
+    /// <summary>How many in the history came since it was last opened.</summary>
+    public static int Unread => s_unread.Count;
 
     /// <summary>Whether only critical notifications show.</summary>
     public static bool DoNotDisturb { get; private set; }
@@ -109,12 +112,17 @@ static class NotificationCenter
         if (!notification.Transient)
         {
             s_history.Insert(0, notification);
-            if (s_history.Count > MaxHistory)
-                s_history.RemoveRange(MaxHistory, s_history.Count - MaxHistory);
+            while (s_history.Count > MaxHistory)
+            {
+                s_unread.Remove(s_history[^1].Id);
+                s_history.RemoveAt(s_history.Count - 1);
+            }
             // A replacement (a progress, a volume) is no new message.
             if (!replaces)
-                Unread++;
+                s_unread.Add(notification.Id);
         }
+        else
+            s_unread.Remove(notification.Id);
         var critical = notification.Urgency == NotificationUrgency.Critical;
         if (DoNotDisturb && !critical)
         {
@@ -173,6 +181,7 @@ static class NotificationCenter
     {
         _stack?.Remove(id);
         s_waiting.RemoveAll(n => n.Id == id);
+        s_unread.Remove(id);
         if (s_history.RemoveAll(n => n.Id == id) > 0)
             Changed?.Invoke(null, EventArgs.Empty);
         Log.Write($"notifications: {why} {id}");
@@ -195,7 +204,7 @@ static class NotificationCenter
             _server?.Close(n.Id, NotificationCloseReason.Dismissed);
         s_history.Clear();
         s_waiting.Clear();
-        Unread = 0;
+        s_unread.Clear();
         Log.Write("notifications: cleared");
         Changed?.Invoke(null, EventArgs.Empty);
     }
@@ -224,7 +233,7 @@ static class NotificationCenter
     {
         if (Unread == 0)
             return;
-        Unread = 0;
+        s_unread.Clear();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
