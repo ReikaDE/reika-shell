@@ -111,6 +111,7 @@ public sealed class LockTests
             {LockRun.LockKeys}
             wait 8000
             {LockRun.Type("ab")}
+            wait 1000
             move 1100 300
             wait 1500
             plug 640x480
@@ -130,9 +131,10 @@ public sealed class LockTests
         await run.WaitForLock("lock: unlocked");
         await run.WaitForComp("session unlocked");
         var lines = run.LockLines;
-        // After HEADLESS-2 went, the prompt was on a screen that is there.
-        var gone = Array.IndexOf(lines, "lock: screen HEADLESS-2 gone");
-        Assert.Contains(lines.Skip(gone), l => l is "lock: prompt on HEADLESS-1" or "lock: prompt on HEADLESS-3");
+        // After HEADLESS-2 went, the prompt was on a screen that is there. It
+        // can move there before the lock says that the screen is gone.
+        Assert.True(lines.Last(l => l.StartsWith("lock: prompt on ", StringComparison.Ordinal))
+            is "lock: prompt on HEADLESS-1" or "lock: prompt on HEADLESS-3", string.Join('\n', lines));
         // The half-typed "ab" was never checked: only the password was.
         Assert.Single(lines, l => l == "lock: checking the password");
     }
