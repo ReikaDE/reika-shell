@@ -23,3 +23,27 @@ sealed class KeyCap : Border
             .Res(TextBlock.ForegroundProperty, Ui.Brush("ink"));
     }
 }
+
+/// <summary>What a key does: its picture, and the words after it, or around it.</summary>
+sealed class KeyHint : StackPanel
+{
+    public KeyHint(string key, string after, string? before = null)
+    {
+        Orientation = Orientation.Horizontal;
+        Spacing = 4;
+        // Languages may put every word on one side of the key.
+        if (!string.IsNullOrWhiteSpace(before))
+            Children.Add(Word(before));
+        Children.Add(new KeyCap(key));
+        Children.Add(Word(after));
+    }
+
+    static TextBlock Word(string text) => new()
+    {
+        Text = text,
+        Classes = { "muted" },
+        FontSize = 11,
+        LineHeight = 16,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+}

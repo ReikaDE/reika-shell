@@ -30,6 +30,7 @@ static class NotificationCenter
     static readonly List<Notification> s_history = [];
     static NotificationStack? _stack;
     static bool s_switching;
+    static bool s_overview;
 
     /// <summary>Came while there was no screen, oldest first; <see cref="MaxCards"/> at most.</summary>
     static readonly List<Notification> s_waiting = [];
@@ -131,19 +132,19 @@ static class NotificationCenter
             _stack?.Remove(notification.Id);
             Expire(notification.Id);
         }
-        else if (ShellOutputs.Current.Count == 0 || s_switching)
+        else if (ShellOutputs.Current.Count == 0 || Covered)
             Wait(notification);
         else if (!HistoryOpen)
             Stack().Show(notification);
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>Keeps it for the next screen, or for when the window switcher is over, with no time running; the oldest that may go makes room.</summary>
+    /// <summary>Keeps it for the next screen, or for when the window switcher or the overview is over, with no time running; the oldest that may go makes room.</summary>
     static void Wait(Notification notification)
     {
         s_waiting.RemoveAll(n => n.Id == notification.Id);
         s_waiting.Add(notification);
-        Log.Write($"notifications: {notification.Id} waits for {(s_switching ? "the window switcher" : "a screen")}");
+        Log.Write($"notifications: {notification.Id} waits for {(s_switching ? "the window switcher" : s_overview ? "the overview" : "a screen")}");
         if (s_waiting.Count > MaxCards)
         {
             var oldest = s_waiting.Find(n => n.Urgency != NotificationUrgency.Critical) ?? s_waiting[0];
@@ -154,7 +155,7 @@ static class NotificationCenter
 
     static void ShowWaiting()
     {
-        if (s_waiting.Count == 0 || s_switching || ShellOutputs.Current.Count == 0)
+        if (s_waiting.Count == 0 || Covered || ShellOutputs.Current.Count == 0)
             return;
         var waiting = s_waiting.ToList();
         s_waiting.Clear();
@@ -261,7 +262,24 @@ static class NotificationCenter
         if (on == s_switching)
             return;
         s_switching = on;
-        if (!on)
+        OnCovered();
+    }
+
+    /// <summary>The same while the overview is open.</summary>
+    public static void SetOverview(bool on)
+    {
+        if (on == s_overview)
+            return;
+        s_overview = on;
+        OnCovered();
+    }
+
+    /// <summary>Something that covers the windows is open: the cards wait.</summary>
+    static bool Covered => s_switching || s_overview;
+
+    static void OnCovered()
+    {
+        if (!Covered)
         {
             ShowWaiting();
         }

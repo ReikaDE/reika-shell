@@ -96,6 +96,8 @@ sealed class PanelWindow : ShellWindow
             }
             TrayStrip = new Tray.TrayStrip(this, ShellHost.Tray) { [DockPanel.DockProperty] = end };
             _row.Children.Add(TrayStrip);
+            OverviewButton = new OverviewButton(this) { [DockPanel.DockProperty] = end };
+            _row.Children.Add(OverviewButton);
             Pager = new Pager(this) { [DockPanel.DockProperty] = end };
             _row.Children.Add(Pager);
         }
@@ -243,6 +245,8 @@ sealed class PanelWindow : ShellWindow
 
     public Pager? Pager { get; }
 
+    public OverviewButton? OverviewButton { get; }
+
     /// <summary>Which tasks this panel shows: every screen's, or only its own.</summary>
     public string? TaskOutput
         => Role == PanelRole.Primary && ShellHost.Settings.PrimaryTasks == PrimaryTasks.All ? null : OutputName;
@@ -325,6 +329,8 @@ sealed class PanelWindow : ShellWindow
     {
         if (_popups++ == 0)
         {
+            // It lies over the panel's popups, and has the keyboard.
+            Overview.OverviewHost.Close();
             KeepShown(true);
             TaskFocus.Hold(true);
             SetKeyboard(ShellKeyboard.Exclusive);

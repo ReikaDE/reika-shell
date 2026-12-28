@@ -103,6 +103,7 @@ sealed class Pager : StackPanel
         button.Click += (_, _) =>
         {
             _panel.Log($"desktop {desk.Number}");
+            Overview.OverviewHost.Close();
             ShellWindows.ActivateDesktop(desk);
         };
         return button;

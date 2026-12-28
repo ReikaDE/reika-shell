@@ -60,6 +60,13 @@ sealed class DesktopWindow : ShellWindow
     /// <summary>Whether it shows the Desktop folder's items.</summary>
     public bool HasIcons { get; }
 
+    /// <summary>The same wallpaper for another window, which has to ask again when the settings change.</summary>
+    public Control WallpaperCopy()
+    {
+        ApplyWallpaper();
+        return _image.Source is { } image ? new Image { Source = image, Stretch = Stretch.UniformToFill } : new Wallpaper();
+    }
+
     static string Folder()
     {
         var home = ShellHost.Apps.Environment.Home;

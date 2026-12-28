@@ -15,7 +15,7 @@ using L = Reika.Localization.Localization;
 
 namespace Reika.Shell.Switcher;
 
-/// <summary>A window in the switcher.</summary>
+/// <summary>A window in the switcher, or in the overview.</summary>
 abstract class SwitcherEntry : Decorator
 {
     bool _selected;
@@ -87,6 +87,21 @@ abstract class SwitcherEntry : Decorator
         VerticalAlignment = VerticalAlignment.Center,
     }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("ink-muted"));
 
+    /// <summary>The label on a minimized window's picture.</summary>
+    protected static Border MinimizedLabel()
+    {
+        var word = Small(9, 12);
+        word.Text = Upper(Strings.ShellSwitcherMinimized);
+        return new Border
+        {
+            Child = word,
+            Padding = new Thickness(4, 1),
+            Margin = new Thickness(0, 0, 3, 3),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        }.Res(Border.BackgroundProperty, Ui.Brush("plate"));
+    }
+
     protected static string Upper(string text) => text.ToUpper(L.Culture);
 }
 
@@ -97,7 +112,7 @@ sealed class SwitcherCard : SwitcherEntry
     const double ViewWidth = 188, ViewHeight = 118;
 
     readonly Border _frame;
-    readonly Border _minimized;
+    readonly Border _minimized = MinimizedLabel();
     readonly WindowPicture _picture;
     readonly Border _line = new() { BorderThickness = new Thickness(1), IsHitTestVisible = false, IsVisible = false };
     readonly AppIcon _icon = new(14);
@@ -105,16 +120,6 @@ sealed class SwitcherCard : SwitcherEntry
 
     public SwitcherCard(ShellToplevel window, int index) : base(window)
     {
-        var word = Small(9, 12);
-        word.Text = Upper(Strings.ShellSwitcherMinimized);
-        _minimized = new Border
-        {
-            Child = word,
-            Padding = new Thickness(4, 1),
-            Margin = new Thickness(0, 0, 3, 3),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
-        }.Res(Border.BackgroundProperty, Ui.Brush("plate"));
         _picture = new WindowPicture(ViewWidth - 2, index, _minimized);
         var view = new Border { Width = ViewWidth, Height = ViewHeight, BorderThickness = new Thickness(1), Child = _picture };
         view.Res(Border.BorderBrushProperty, Ui.Brush("line"));

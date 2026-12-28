@@ -5,9 +5,10 @@ Part of [Reika DE](https://github.com/ReikaDE), a Wayland desktop environment.
 The desktop shell: the panel on any screen edge, with the launcher
 button, the task manager, the desktop pager, the tray, and the clock with
 its calendar; the launcher, which Meta opens on the screen under the
-pointer; the window switcher (Alt+Tab, whose keys the compositor has);
-and the desktop under the windows, with the wallpaper and, on
-the primary screen, the Desktop folder's icons. It runs as a privileged
+pointer; the window switcher (Alt+Tab, whose keys the compositor has); the
+overview of the desktops and their windows (Meta+W); and the desktop under
+the windows, with the wallpaper and, on the primary screen, the Desktop
+folder's icons. It runs as a privileged
 client of `reika-comp` (the `windows` group, which the compositor gives
 `/usr/lib/reika-shell/reika-shell`) and reads its settings from
 `~/.config/reika/shell/shell.toml`; `src/Reika.Shell/Resources/shell.toml`

@@ -139,6 +139,10 @@ static class ShellHost
         LauncherChanged?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>A screen's wallpaper once more, sharing the desktop's image; null without a desktop there.</summary>
+    public static Avalonia.Controls.Control? WallpaperOf(string output) =>
+        Desktops.TryGetValue(output, out var desktop) ? desktop.WallpaperCopy() : null;
+
     /// <summary>The panels by output name.</summary>
     public static IReadOnlyDictionary<string, PanelWindow> All => Panels;
 
@@ -220,6 +224,7 @@ static class ShellHost
         // Meta, on the screen under the pointer.
         ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
         Switcher.SwitcherHost.Start();
+        Overview.OverviewHost.Start();
         ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
         Reconcile();
     }

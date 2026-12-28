@@ -41,6 +41,7 @@ static class SwitcherHost
         {
             // It holds the keyboard, and would keep it after the switch.
             ShellHost.CloseLauncher();
+            Overview.OverviewHost.Close();
             NotificationCenter.SetSwitching(true);
             var window = new SwitcherWindow(state);
             _window = window;

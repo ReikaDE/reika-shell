@@ -182,11 +182,11 @@ sealed class WindowSwitcher : UserControl
             LineSpacing = 4,
             Children =
             {
-                Hint(null, "Tab", Strings.ShellSwitcherNext),
-                Hint(null, "Shift+Tab", Strings.ShellSwitcherBack),
-                Hint(null, "`", Strings.ShellSwitcherSameApp),
-                Hint(Strings.ShellSwitcherReleaseBefore, "Alt", Strings.ShellSwitcherReleaseAfter),
-                Hint(null, "Esc", Strings.ShellSwitcherCancel),
+                new KeyHint("Tab", Strings.ShellSwitcherNext),
+                new KeyHint("Shift+Tab", Strings.ShellSwitcherBack),
+                new KeyHint("`", Strings.ShellSwitcherSameApp),
+                new KeyHint("Alt", Strings.ShellSwitcherReleaseAfter, Strings.ShellSwitcherReleaseBefore),
+                new KeyHint("Esc", Strings.ShellSwitcherCancel),
             },
         };
         keys.Margin = new Thickness(0, 8, 0, 0);
@@ -194,24 +194,4 @@ sealed class WindowSwitcher : UserControl
         line.Res(PixelLine.BrushProperty, Ui.Brush("line"));
         return new StackPanel { Children = { line, keys } };
     }
-
-    static StackPanel Hint(string? before, string key, string after)
-    {
-        var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        // Languages may put every word on one side of the key.
-        if (!string.IsNullOrWhiteSpace(before))
-            hint.Children.Add(Word(before));
-        hint.Children.Add(new KeyCap(key));
-        hint.Children.Add(Word(after));
-        return hint;
-    }
-
-    static TextBlock Word(string text) => new()
-    {
-        Text = text,
-        Classes = { "muted" },
-        FontSize = 11,
-        LineHeight = 16,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
 }

@@ -95,8 +95,9 @@ static class OsdHost
             return;
         var before = _desktop;
         _desktop = now;
-        // Not for the first list, nor when the desktops go.
-        if (before is not null && now is not null)
+        // Not for the first list, nor when the desktops go, nor when the
+        // overview shows it.
+        if (before is not null && now is not null && Overview.OverviewHost.Output is null)
             ShowText("grid", now);
     }
 

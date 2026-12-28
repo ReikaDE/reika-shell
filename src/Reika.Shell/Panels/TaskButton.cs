@@ -187,6 +187,13 @@ sealed class TaskButton : Button
             return;
         }
         _bar.Panel.Log($"toggle {Entry.First.Id}");
+        // With the overview open, its window is wanted, not gone.
+        if (Overview.OverviewHost.Output is not null)
+        {
+            Overview.OverviewHost.Close();
+            ShellWindows.Activate(Entry.First);
+            return;
+        }
         ShellWindows.Toggle(Entry.First);
     }
 
