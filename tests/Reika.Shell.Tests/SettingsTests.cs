@@ -43,6 +43,8 @@ public sealed class SettingsTests : IDisposable
             grouping = "always"
             labels = false
             auto-hide = true
+            [switcher]
+            layout = "icons"
             [clock]
             24-hour = false
             world-clocks = ["Asia/Tokyo"]
@@ -63,6 +65,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(Grouping.Always, s.Grouping);
         Assert.False(s.Labels);
         Assert.True(s.AutoHide);
+        Assert.Equal(SwitcherLayout.Icons, s.Switcher);
         Assert.False(s.Clock24);
         Assert.Equal(["Asia/Tokyo"], s.WorldClocks);
         Assert.Equal(DayOfWeek.Monday, s.FirstDay);
@@ -87,6 +90,8 @@ public sealed class SettingsTests : IDisposable
             thickness = 200
             [titlebar]
             buttons = "close,close"
+            [switcher]
+            layout = "cube"
             [power]
             key = "hibernate"
             [clock]
@@ -94,6 +99,8 @@ public sealed class SettingsTests : IDisposable
             [tray.visibility]
             sync = "loud"
             """, problems);
+        Assert.Equal(SwitcherLayout.Thumbnails, s.Switcher);
+        Assert.Contains(problems, p => p.StartsWith("switcher.layout: \"cube\"", StringComparison.Ordinal));
         Assert.Null(s.FirstDay);
         Assert.Contains(problems, p => p.StartsWith("clock.first-day: \"wednesday\"", StringComparison.Ordinal));
         Assert.Equal(PowerKey.Prompt, s.PowerKey);

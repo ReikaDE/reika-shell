@@ -214,9 +214,9 @@ sealed class PowerPrompt : Panel
             Spacing = 4,
             Children =
             {
-                KeyCap("←"), KeyCap("→"), Muted(Strings.PowerKeysChoose + " ·"),
-                KeyCap("Enter"), Muted(Strings.PowerKeysConfirm + " ·"),
-                KeyCap("Esc"), Muted(Strings.PowerKeysCancel),
+                new KeyCap("←"), new KeyCap("→"), Muted(Strings.PowerKeysChoose + " ·"),
+                new KeyCap("Enter"), Muted(Strings.PowerKeysConfirm + " ·"),
+                new KeyCap("Esc"), Muted(Strings.PowerKeysCancel),
             },
         };
         var barContent = new DockPanel
@@ -442,15 +442,6 @@ sealed class PowerPrompt : Panel
     }
 
     static TextBlock Muted(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 6, 0) };
-
-    static Border KeyCap(string text) => new Border
-    {
-        Padding = new Thickness(5, 1),
-        BorderThickness = new Thickness(1),
-        VerticalAlignment = VerticalAlignment.Center,
-        // Keys go by the names on them.
-        Child = new TextBlock { Text = text, Classes = { "mono" }, FontSize = 11, LineHeight = 14 }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("ink")),
-    }.Res(Border.BackgroundProperty, Ui.Brush("surface-300")).Res(Border.BorderBrushProperty, Ui.Brush("line-strong"));
 
     public static string Glyph(PowerAction action) => action switch
     {

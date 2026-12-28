@@ -21,6 +21,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Desktop/Scrim.cs" Link="Shared/Scrim.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/Account.cs" Link="Shared/Account.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/PowerPrompt.cs" Link="Shared/PowerPrompt.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/KeyCap.cs" Link="Shared/KeyCap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/Logins.cs" Link="Shared/Logins.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/PowerActions.cs" Link="Shared/PowerActions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Auth/PasswordField.cs" Link="Shared/PasswordField.cs" />

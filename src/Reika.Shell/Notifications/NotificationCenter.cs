@@ -29,6 +29,7 @@ static class NotificationCenter
     static NotificationServer? _server;
     static readonly List<Notification> s_history = [];
     static NotificationStack? _stack;
+    static bool s_switching;
 
     /// <summary>Came while there was no screen, oldest first; <see cref="MaxCards"/> at most.</summary>
     static readonly List<Notification> s_waiting = [];
@@ -130,19 +131,19 @@ static class NotificationCenter
             _stack?.Remove(notification.Id);
             Expire(notification.Id);
         }
-        else if (ShellOutputs.Current.Count == 0)
+        else if (ShellOutputs.Current.Count == 0 || s_switching)
             Wait(notification);
         else if (!HistoryOpen)
             Stack().Show(notification);
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>Keeps it for the next screen, with no time running; the oldest that may go makes room.</summary>
+    /// <summary>Keeps it for the next screen, or for when the window switcher is over, with no time running; the oldest that may go makes room.</summary>
     static void Wait(Notification notification)
     {
         s_waiting.RemoveAll(n => n.Id == notification.Id);
         s_waiting.Add(notification);
-        Log.Write($"notifications: {notification.Id} waits for a screen");
+        Log.Write($"notifications: {notification.Id} waits for {(s_switching ? "the window switcher" : "a screen")}");
         if (s_waiting.Count > MaxCards)
         {
             var oldest = s_waiting.Find(n => n.Urgency != NotificationUrgency.Critical) ?? s_waiting[0];
@@ -153,7 +154,7 @@ static class NotificationCenter
 
     static void ShowWaiting()
     {
-        if (s_waiting.Count == 0 || ShellOutputs.Current.Count == 0)
+        if (s_waiting.Count == 0 || s_switching || ShellOutputs.Current.Count == 0)
             return;
         var waiting = s_waiting.ToList();
         s_waiting.Clear();
@@ -247,6 +248,27 @@ static class NotificationCenter
         if (open && _stack is { } stack)
         {
             _stack = null;
+            stack.Withdraw();
+        }
+    }
+
+    /// <summary>
+    /// Takes the cards off the screen while the window switcher is open.
+    /// They come back after it, with their time starting again.
+    /// </summary>
+    public static void SetSwitching(bool on)
+    {
+        if (on == s_switching)
+            return;
+        s_switching = on;
+        if (!on)
+        {
+            ShowWaiting();
+        }
+        else if (_stack is { } stack)
+        {
+            _stack = null;
+            s_waiting.AddRange(stack.Shown);
             stack.Withdraw();
         }
     }

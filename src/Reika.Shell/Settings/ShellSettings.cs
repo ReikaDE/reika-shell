@@ -50,6 +50,17 @@ public enum Grouping
     Never,
 }
 
+/// <summary>How the window switcher shows windows.</summary>
+public enum SwitcherLayout
+{
+    /// <summary>Live pictures in a grid.</summary>
+    Thumbnails,
+    /// <summary>The programs' icons in a row.</summary>
+    Icons,
+    /// <summary>Rows with titles.</summary>
+    List,
+}
+
 /// <summary>What the power key does.</summary>
 public enum PowerKey
 {
@@ -99,6 +110,9 @@ public sealed record ShellSettings
 
     /// <summary>Auto-hide.</summary>
     public bool AutoHide { get; init; }
+
+    /// <summary>The window switcher's layout.</summary>
+    public SwitcherLayout Switcher { get; init; } = SwitcherLayout.Thumbnails;
 
     /// <summary>24-hour time.</summary>
     public bool Clock24 { get; init; } = true;
@@ -222,6 +236,7 @@ public sealed record ShellSettings
             Grouping = Choice("panel.grouping", Grouping.WhenFull, ("always", Grouping.Always), ("when-full", Grouping.WhenFull), ("never", Grouping.Never)),
             Labels = s.Get<bool>("panel.labels"),
             AutoHide = s.Get<bool>("panel.auto-hide"),
+            Switcher = Choice("switcher.layout", SwitcherLayout.Thumbnails, ("thumbnails", SwitcherLayout.Thumbnails), ("icons", SwitcherLayout.Icons), ("list", SwitcherLayout.List)),
             Clock24 = s.Get<bool>("clock.24-hour"),
             WorldClocks = s.Get<TomlArray>("clock.world-clocks").OfType<string>().ToList(),
             FirstDay = Choice<DayOfWeek?>("clock.first-day", null, ("auto", null), ("monday", DayOfWeek.Monday), ("sunday", DayOfWeek.Sunday), ("saturday", DayOfWeek.Saturday)),
@@ -246,7 +261,7 @@ public sealed record ShellSettings
     public bool Equals(ShellSettings? other)
         => other is not null && Edge == other.Edge && Thickness == other.Thickness && OtherScreens == other.OtherScreens
             && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
-            && AutoHide == other.AutoHide && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks) && FirstDay == other.FirstDay
+            && AutoHide == other.AutoHide && Switcher == other.Switcher && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks) && FirstDay == other.FirstDay
             && Favorites.SequenceEqual(other.Favorites) && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
             && IconTheme == other.IconTheme && TitleButtons == other.TitleButtons && PowerKey == other.PowerKey && TrayVisibility.Count == other.TrayVisibility.Count
             && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);

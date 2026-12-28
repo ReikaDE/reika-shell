@@ -219,6 +219,7 @@ static class ShellHost
         Osd.OsdHost.Start(args);
         // Meta, on the screen under the pointer.
         ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
+        Switcher.SwitcherHost.Start();
         ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
         Reconcile();
     }

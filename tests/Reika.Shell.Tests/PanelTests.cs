@@ -168,7 +168,7 @@ public sealed class PanelTests
     }
 
     /// <summary>The program a path leads to, as the compositor sees it.</summary>
-    static string Resolved(string path)
+    internal static string Resolved(string path)
     {
         var file = new FileInfo(path);
         return file.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? file.FullName;
@@ -181,7 +181,7 @@ public sealed class PanelTests
             : null;
 
     /// <summary>A program's output lines as they come.</summary>
-    sealed class Lines : IDisposable
+    internal sealed class Lines : IDisposable
     {
         readonly Process _process;
         readonly List<string> _lines = [];

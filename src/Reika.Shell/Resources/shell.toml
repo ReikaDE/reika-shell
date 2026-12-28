@@ -37,6 +37,12 @@ labels = true
 # when the pointer reaches that edge.
 auto-hide = false
 
+[switcher]
+# The window switcher (Alt+Tab): "thumbnails" (live pictures of the
+# windows), "icons" (the programs' icons in a row), or "list". Whether
+# minimized windows are in it is the compositor's setting.
+layout = "thumbnails"
+
 [clock]
 # 24-hour time; false for 12-hour.
 24-hour = true
