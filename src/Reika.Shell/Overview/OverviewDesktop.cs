@@ -5,27 +5,30 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Reika.Shell.Panels;
 using Reika.Shell.Surfaces;
 using Reika.UI;
+using Reika.UI.Controls;
 using Reika.UI.Theme;
 
 namespace Reika.Shell.Overview;
 
-/// <summary>A desktop in the overview: a miniature over its number, its name, and how many windows it has. A click shows it.</summary>
+/// <summary>A desktop in the overview: a miniature over its number, its name, and how many windows it has. A click shows it; an empty one can be removed.</summary>
 sealed class OverviewDesktop : StackPanel
 {
     static readonly Size Miniature = new(176, 93);
 
     readonly DesktopMiniature _miniature = new() { Width = Miniature.Width, Height = Miniature.Height };
     readonly Border _glow = new();
+    readonly Rectangle _drop = new() { StrokeThickness = 2, StrokeDashArray = [3, 2], Margin = new Thickness(-5), IsHitTestVisible = false, IsVisible = false };
+    readonly Button _remove = new() { Classes = { "tray" }, Width = 20, Height = 18, Content = new Icon { Glyph = "close", Size = 12 } };
     readonly TextBlock _number = Data("mono", "muted");
     readonly TextBlock _name = Data();
     readonly TextBlock _count = Data("muted");
-    ShellDesktop? _desk;
 
     public OverviewDesktop(int number)
     {
@@ -35,31 +38,54 @@ sealed class OverviewDesktop : StackPanel
         Button = new Button { Name = $"Desktop-{number}", Width = Miniature.Width, Height = Miniature.Height, Content = _glow };
         Button.Classes.Add("desk");
         Button.Res(ThemeProperty, "Reika.Shell.PanelButton");
-        Button.Click += (_, _) =>
-        {
-            if (_desk is { Active: false } desk)
-                ShellWindows.ActivateDesktop(desk);
-        };
+        _drop.Res(Shape.StrokeProperty, Ui.Brush("cyan"));
+        _remove.Name = $"Remove-{number}";
+        _remove.Res(ThemeProperty, "Reika.Shell.PanelButton");
         _name.TextTrimming = TextTrimming.CharacterEllipsis;
-        Children.Add(Button);
+        Children.Add(new Panel { Children = { Button, _drop } });
         Children.Add(new Border
         {
-            Padding = new Thickness(6, 2),
+            Padding = new Thickness(6, 2, 2, 2),
+            Height = 22,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Child = new DockPanel
             {
-                HorizontalAlignment = HorizontalAlignment.Left,
-                HorizontalSpacing = 6,
-                Children = { _number.Docked(Dock.Left), _count.Docked(Dock.Right), _name },
+                Children =
+                {
+                    _remove.Docked(Dock.Right),
+                    new DockPanel
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        HorizontalSpacing = 6,
+                        Children = { _number.Docked(Dock.Left), _count.Docked(Dock.Right), _name },
+                    },
+                },
             },
         }.Res(Border.BackgroundProperty, Ui.Brush("plate")));
     }
 
     public Button Button { get; }
 
-    public void Update(ShellDesktop desk, IReadOnlyList<ShellToplevel> windows, string output)
+    public Button Remove => _remove;
+
+    /// <summary>The desktop, as last shown.</summary>
+    public ShellDesktop? Desk { get; private set; }
+
+    /// <summary>Whether a window being dragged would go there.</summary>
+    public bool IsTarget
     {
-        _desk = desk;
+        get => _drop.IsVisible;
+        set => _drop.IsVisible = value;
+    }
+
+    /// <summary>Shows the desktop with its windows; <paramref name="canRemove"/> when it is not the only one.</summary>
+    public void Update(ShellDesktop desk, IReadOnlyList<ShellToplevel> windows, string output, bool canRemove)
+    {
+        Desk = desk;
+        _remove.IsVisible = canRemove && windows.Count == 0;
+        var remove = Strings.ShellOverviewRemove(desk.Number);
+        AutomationProperties.SetName(_remove, remove);
+        ToolTip.SetTip(_remove, remove);
         var named = Pager.Named(desk);
         _number.Text = desk.Number.ToString(CultureInfo.InvariantCulture);
         _number.IsVisible = named;

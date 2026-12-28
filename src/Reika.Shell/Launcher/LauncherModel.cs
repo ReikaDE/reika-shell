@@ -97,6 +97,21 @@ static class LauncherModel
         return scored.Select(s => s.Entry).ToList();
     }
 
+    /// <summary>Whether every word of the query is somewhere in one of the texts, as <see cref="Search"/> compares them.</summary>
+    public static bool Matches(string query, params ReadOnlySpan<string> texts)
+    {
+        var compare = CultureInfo.InvariantCulture.CompareInfo;
+        foreach (var word in query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var found = false;
+            foreach (var text in texts)
+                found |= compare.IndexOf(text, word, Loose) >= 0;
+            if (!found)
+                return false;
+        }
+        return true;
+    }
+
     static int Score(DesktopEntry entry, string word, CompareInfo compare)
     {
         var best = 0;

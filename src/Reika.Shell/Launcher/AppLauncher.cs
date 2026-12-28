@@ -282,17 +282,17 @@ sealed class AppLauncher : UserControl
             : [new Run(text[..at]), name, new Run(text[(at + 1)..])];
     }
 
-    Button AppButton(DesktopEntry entry, CultureInfo culture)
+    /// <summary>A program's icon over its name.</summary>
+    internal static Control Tile(DesktopEntry entry, CultureInfo culture)
     {
         var icon = new AppIcon(28) { Names = entry.Icon.Length > 0 ? [entry.Icon, "application-x-executable"] : ["application-x-executable"] };
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         icon.VerticalAlignment = VerticalAlignment.Center;
         var tile = new ChamferBorder { Width = 40, Height = 40, Corners = ChamferCorners.Diagonal, Chamfer = 6, Child = icon };
         tile.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300"));
-        var name = entry.Name.For(culture);
         var text = new TextBlock
         {
-            Text = name,
+            Text = entry.Name.For(culture),
             FontSize = 12,
             LineHeight = 16,
             TextAlignment = TextAlignment.Center,
@@ -300,11 +300,17 @@ sealed class AppLauncher : UserControl
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 2,
         }.AsData();
+        return new StackPanel { Spacing = 6, Children = { tile, text } };
+    }
+
+    Button AppButton(DesktopEntry entry, CultureInfo culture)
+    {
+        var name = entry.Name.For(culture);
         var button = new Button
         {
             Name = "App-" + entry.Id,
             Classes = { "app" },
-            Content = new StackPanel { Spacing = 6, Children = { tile, text } },
+            Content = Tile(entry, culture),
         };
         button.Res(ThemeProperty, "Reika.Shell.PanelButton");
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;

@@ -27,6 +27,8 @@ sealed class OverviewWindow : ShellWindow
     Control? _wallpaper;
     bool _covers, _active;
     object? _pressed;
+    Point _pressedAt;
+    WindowDrag? _drag;
 
     public OverviewWindow(string output)
         : base(new ShellSurfaceOptions
@@ -41,7 +43,7 @@ sealed class OverviewWindow : ShellWindow
     {
         OutputName = output;
         _covers = HasFullscreen(output);
-        _view = new OverviewView(output);
+        _view = new OverviewView(output, Write);
         this.Res(BackgroundProperty, Ui.Brush("surface-000"));
         _root.Children.Add(new Scrim { Scanlines = false });
         _root.Children.Add(_view);
@@ -49,8 +51,21 @@ sealed class OverviewWindow : ShellWindow
         ApplyWallpaper();
 
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
-        _root.PointerPressed += (_, e) => _pressed = e.GetCurrentPoint(_root).Properties.IsLeftButtonPressed ? Target(e.GetPosition(_root)) : null;
+        AddHandler(TextInputEvent, OnText, RoutingStrategies.Tunnel);
+        _view.AppClicked += (_, app) => Launch(app);
+        _root.PointerPressed += (_, e) =>
+        {
+            _pressedAt = e.GetPosition(_root);
+            _pressed = e.GetCurrentPoint(_root).Properties.IsLeftButtonPressed ? Target(_pressedAt) : null;
+        };
+        _root.PointerMoved += OnMoved;
         _root.PointerReleased += OnReleased;
+        // Bubbles from what lost it: the card's, once the drag begins, is not the drag's end.
+        _root.PointerCaptureLost += (_, e) =>
+        {
+            if (e.Source == _root)
+                EndDrag();
+        };
         SizeChanged += (_, _) => PlaceWallpaper();
         Activated += (_, _) => _active = true;
         Deactivated += (_, _) =>
@@ -65,6 +80,7 @@ sealed class OverviewWindow : ShellWindow
         Opened += (_, _) =>
         {
             Write(FormattableString.Invariant($"opened, scale {RenderScaling}"));
+            _view.FocusSearch();
             _view.Reveal();
             LogLayout();
         };
@@ -141,8 +157,60 @@ sealed class OverviewWindow : ShellWindow
         return hit is not null && _view.IsBackground(hit) ? _root : null;
     }
 
+    /// <summary>
+    /// A window follows the pointer once it is pulled a few pixels. Not by
+    /// touch, which scrolls.
+    /// </summary>
+    void OnMoved(object? sender, PointerEventArgs e)
+    {
+        var at = e.GetPosition(_root);
+        if (_drag is null)
+        {
+            if (_pressed is not OverviewCard card || e.Pointer.Type == PointerType.Touch || !ShellWindows.CanMoveToDesktop
+                || ShellWindows.Desktops.Count < 2 || Point.Distance(at, _pressedAt) < DragDistance)
+                return;
+            _pressed = null;
+            _drag = new WindowDrag(card.Window, e.Pointer);
+            _root.Children.Add(_drag);
+            e.Pointer.Capture(_root);
+            Write($"dragging {card.Window.Id}");
+        }
+        _drag.MoveTo(at);
+        _view.SetTarget(TargetOf(_drag, at));
+        e.Handled = true;
+    }
+
+    const double DragDistance = 6;
+
+    /// <summary>The desktop a dragged window would go to: not its own, which may have changed since.</summary>
+    OverviewDesktop? TargetOf(WindowDrag drag, Point at) =>
+        ShellWindows.Windows.FirstOrDefault(w => w.Id == drag.Window.Id) is { } window && _root.TranslatePoint(at, _view) is { } point
+            ? _view.DesktopAt(point, window.Desktop) : null;
+
+    void EndDrag()
+    {
+        if (_drag is not { } drag)
+            return;
+        _drag = null;
+        _root.Children.Remove(drag);
+        _view.SetTarget(null);
+        drag.Pointer.Capture(null);
+        Write("dragging ended");
+    }
+
     void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_drag is { } drag)
+        {
+            if (e.InitialPressMouseButton != MouseButton.Left)
+                return;
+            var target = TargetOf(drag, e.GetPosition(_root))?.Desk;
+            EndDrag();
+            if (target is not null)
+                _view.Send(drag.Window, target.Number);
+            e.Handled = true;
+            return;
+        }
         var pressed = _pressed;
         _pressed = null;
         if (pressed is null || e.InitialPressMouseButton != MouseButton.Left || pressed != Target(e.GetPosition(_root)))
@@ -161,22 +229,53 @@ sealed class OverviewWindow : ShellWindow
         switch (e.Key)
         {
             case Key.Escape:
-                CloseSoon("Escape");
+                if (_drag is not null)
+                    EndDrag();
+                else if (!_view.ClearSearch())
+                    CloseSoon("Escape");
                 break;
-            // A desktop that Tab went to takes it itself.
+            // A button that Tab went to takes it itself.
             case Key.Enter when FocusManager?.GetFocusedElement() is not Button:
-                if ((_view.Selected ?? _view.First) is { } card)
-                    Choose(card);
+                switch (_view.Selected ?? _view.First)
+                {
+                    case OverviewCard card:
+                        Choose(card);
+                        break;
+                    case OverviewApp app:
+                        Launch(app);
+                        break;
+                }
                 break;
             case Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End:
                 _view.Move(e.Key);
-                if (_view.Selected is { } selected)
-                    Write($"window {selected.Window.Id}");
+                Write(_view.Selected switch
+                {
+                    OverviewCard card => $"window {card.Window.Id}",
+                    OverviewApp app => $"program {app.Entry.Id}",
+                    _ => "nothing to select",
+                });
                 break;
             default:
                 return;
         }
         e.Handled = true;
+    }
+
+    /// <summary>Typing searches, wherever the keyboard is.</summary>
+    void OnText(object? sender, TextInputEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.Text) || FocusManager?.GetFocusedElement() is TextBox)
+            return;
+        _view.Type(e.Text);
+        e.Handled = true;
+    }
+
+    /// <summary>Starts a program.</summary>
+    void Launch(OverviewApp app)
+    {
+        var ok = new Reika.Desktop.Launcher(ShellHost.Apps.Environment).Launch(app.Entry);
+        Write($"start {app.Entry.Id}{(ok ? "" : " failed")}");
+        CloseSoon(null);
     }
 
     /// <summary>Goes to a window.</summary>

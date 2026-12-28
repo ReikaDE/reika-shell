@@ -51,6 +51,13 @@ sealed class WindowPicture : Panel
         }, SketchDelay);
     }
 
+    /// <summary>What lies over the picture: one control, whose rectangle is left out of it.</summary>
+    public Control? Over
+    {
+        get => _preview.Child;
+        set => _preview.Child = value;
+    }
+
     /// <summary>For logs: the window's size once there is a picture, or that there is none.</summary>
     public event EventHandler<string>? SizeChangedTo;
 

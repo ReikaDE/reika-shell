@@ -6,6 +6,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Input;
 using Reika.Services.Tests;
+using Reika.Shell.Launcher;
 using Reika.Shell.Overview;
 using Reika.UI.Tests;
 using SkiaSharp;
@@ -119,8 +120,8 @@ public sealed class OverviewTests
             const string prefix = "overview HEADLESS-1: ";
             var log = shell.All.Where(l => l.StartsWith(prefix, StringComparison.Ordinal)).Select(l => l[prefix.Length..]).ToList();
             var output = string.Join('\n', log);
-            const string with = "layout: Desktop-1 452,62, Desktop-2 640,62, Desktop-3 828,62, Window-";
-            const string without = "layout: Desktop-1 452,62, Desktop-2 640,62, Desktop-3 828,62";
+            const string with = "layout: Desktop-1 422,62, Desktop-2 610,62, Desktop-3 798,62, Remove-2 686,126, Remove-3 874,126, AddDesktop 922,62, OverviewSearch 640,172, Window-";
+            const string without = "layout: Desktop-1 422,62, Desktop-2 610,62, Desktop-3 798,62, Remove-2 686,126, Remove-3 874,126, AddDesktop 922,62, OverviewSearch 640,172";
             string[] expected =
             [
                 "opened, scale 1", with, "window ", "chose ", "closed",
@@ -135,8 +136,8 @@ public sealed class OverviewTests
             // The overview shows which desktop it is: no other display of it.
             Assert.DoesNotContain(shell.All, l => l.StartsWith("osd: text", StringComparison.Ordinal));
 
-            // The red window's picture: 226 x 113.
-            Assert.InRange(Red(Shot("open")), 226 * 112, 226 * 114);
+            // The red window's picture: 226 x 113, less what the buttons on it cover.
+            Assert.InRange(Red(Shot("open")), 226 * 107, 226 * 114);
             Assert.Equal(0, Red(Shot("empty")));
         }
         finally
@@ -144,6 +145,187 @@ public sealed class OverviewTests
             Keep(folder);
         }
     }
+
+    /// <summary>
+    /// Typing searches every desktop's windows, and Escape first ends the
+    /// search. A window goes to another desktop by dragging and by its
+    /// button; a drag that ends beside the desktops, or with Escape, does
+    /// nothing.
+    /// </summary>
+    [Fact]
+    public async Task ItFindsAndMovesWindows()
+    {
+        var program = HeadlessCompositor.Program;
+        Assert.SkipWhen(program is null, "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one.");
+        var folder = Directory.CreateTempSubdirectory("reika-overview-").FullName;
+        try
+        {
+            string Shot(string name) => Path.Combine(folder, name + ".png");
+            // Two windows: 512 and 768 are their middles, 296 the pictures'.
+            using var comp = await HeadlessCompositor.StartAsync(program!, outputs: ["1280x800"], settings: Settings,
+                script: $"""
+                    wait-windows 2 60000
+                    wait 3000
+                    {Open}
+                    wait 1500
+                    move 768 300
+                    down
+                    move 760 320
+                    move 700 500
+                    wait 300
+                    up
+                    wait 500
+                    move 768 300
+                    down
+                    move 760 280
+                    move 610 70
+                    wait 300
+                    key esc
+                    wait 300
+                    up
+                    wait 500
+                    move 768 300
+                    down
+                    move 760 280
+                    move 610 70
+                    wait 500
+                    screenshot {Shot("dragging")}
+                    wait 300
+                    up
+                    wait 1200
+                    screenshot {Shot("moved")}
+                    wait 300
+                    key 19
+                    key 18
+                    key 32
+                    wait 1200
+                    screenshot {Shot("found")}
+                    wait 300
+                    key esc
+                    wait 800
+                    move 640 300
+                    wait 300
+                    click 733 226
+                    wait 1200
+                    key 19
+                    key 18
+                    key 32
+                    wait 1000
+                    key enter
+                    wait 1200
+                    screenshot {Shot("end")}
+                    wait 60000
+                    """);
+            using var shell = new Lines(comp.Start(Shell, [.. Arguments, "--no-notifications"]));
+            await shell.WaitFor(l => l.StartsWith("panel HEADLESS-1: layout: Launcher ", StringComparison.Ordinal));
+            using var gallery = new Lines(comp.Start(HeadlessCompositor.Gallery, ["--previews"]));
+            for (var i = 0; !File.Exists(Shot("end")) && i < 600; i++)
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+
+            const string prefix = "overview HEADLESS-1: ";
+            var log = shell.All.Where(l => l.StartsWith(prefix, StringComparison.Ordinal)).Select(l => l[prefix.Length..])
+                .Where(l => !l.StartsWith("layout: ", StringComparison.Ordinal)).ToList();
+            var output = string.Join('\n', shell.All);
+            var dragged = log.Where(l => l.StartsWith("dragging ", StringComparison.Ordinal) && l != "dragging ended").ToList();
+            Assert.True(dragged.Count == 3, output);
+            var red = dragged[0]["dragging ".Length..];
+            Assert.All(dragged, d => Assert.Equal("dragging " + red, d));
+            var moves = log.Where(l => l.StartsWith("moving ", StringComparison.Ordinal)).ToList();
+            Assert.True(moves.Count == 2 && moves[0] == $"moving {red} to desktop 2" && moves[1].EndsWith(" to desktop 3", StringComparison.Ordinal)
+                && !moves[1].Contains($" {red} ", StringComparison.Ordinal), output);
+            Assert.Equal(2, log.Count(l => l.StartsWith("search: 1 windows, ", StringComparison.Ordinal)));
+            Assert.Equal("search: none", log.First(l => l == "search: none"));
+            Assert.Equal([$"chose {red}", "closed"], log.TakeLast(2));
+
+            // The small picture beside the pointer: 120 x 60 more.
+            Assert.InRange(Red(Shot("dragging")), 226 * 107 + 120 * 58, 226 * 114 + 120 * 62);
+            Assert.Equal(0, Red(Shot("moved")));
+            Assert.InRange(Red(Shot("found")), 226 * 107, 226 * 114);
+            Assert.InRange(Red(Shot("end")), 360 * 178, 360 * 180);
+        }
+        finally
+        {
+            Keep(folder);
+        }
+    }
+
+    /// <summary>
+    /// Added and removed desktops are written into the compositor's settings
+    /// and stay after it read them; the names of the others stay theirs. With
+    /// a mistake in the file it is left as it is.
+    /// </summary>
+    [Fact]
+    public async Task AddedAndRemovedDesktopsAreKept()
+    {
+        var program = HeadlessCompositor.Program;
+        Assert.SkipWhen(program is null, "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one.");
+        var folder = Directory.CreateTempSubdirectory("reika-overview-").FullName;
+        try
+        {
+            string Kept(string name) => Path.Combine(folder, name + ".toml");
+            const string file = "\"$XDG_CONFIG_HOME/reika/comp/config.toml\"";
+            // Two quick ones, then the second desktop's "x": five are 176 wide with 12 between, and the "+".
+            using var comp = await HeadlessCompositor.StartAsync(program!, outputs: ["1280x800"],
+                settings: Settings.Replace("count = 3", "# Mine.\ncount = 3\nnames = [\"Main\", \"Web\", \"Mail\"]", StringComparison.Ordinal),
+                script: $"""
+                    wait-windows 2 60000
+                    wait 3000
+                    {Open}
+                    wait 1500
+                    click 922 62
+                    wait 300
+                    click 1016 62
+                    wait 2500
+                    exec cp {file} {Kept("added")}
+                    wait 500
+                    click 498 126
+                    wait 2500
+                    exec cp {file} {Kept("removed")}
+                    wait 500
+                    exec echo "count = " >> {file}
+                    wait 1000
+                    click 1016 62
+                    wait 2000
+                    exec cp {file} {Kept("mistake")}
+                    wait 60000
+                    """);
+            using var shell = new Lines(comp.Start(Shell, [.. Arguments, "--no-notifications"]));
+            await shell.WaitFor(l => l.StartsWith("panel HEADLESS-1: layout: Launcher ", StringComparison.Ordinal));
+            using var gallery = new Lines(comp.Start(HeadlessCompositor.Gallery, ["--previews"]));
+            for (var i = 0; !File.Exists(Kept("mistake")) && i < 600; i++)
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+
+            var output = string.Join('\n', shell.All);
+            var log = shell.All.Where(l => l.StartsWith("desktops: ", StringComparison.Ordinal)).ToList();
+            Assert.True(log.Count == 3, output);
+            Assert.Equal(["desktops: 5, saved", "desktops: 4, saved"], log.Take(2));
+            Assert.StartsWith("desktops: 5, for this session only: ", log[2], StringComparison.Ordinal);
+            var added = File.ReadAllText(Kept("added"));
+            Assert.Contains("# Mine.\ncount = 5\nnames = [\"Main\", \"Web\", \"Mail\"]\n", added, StringComparison.Ordinal);
+            var removed = File.ReadAllText(Kept("removed"));
+            Assert.Equal(added.Replace("count = 5", "count = 4", StringComparison.Ordinal).Replace("\"Web\", ", "", StringComparison.Ordinal), removed);
+            Assert.StartsWith(removed, File.ReadAllText(Kept("mistake")), StringComparison.Ordinal);
+            // The compositor has them still, after reading each.
+            var last = shell.All.Last(l => l.Contains(": layout: Desktop-1", StringComparison.Ordinal));
+            Assert.Contains("Desktop-5 ", last, StringComparison.Ordinal);
+            Assert.DoesNotContain("Desktop-6 ", last, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Keep(folder);
+        }
+    }
+
+    [Theory]
+    [InlineData("mozilla fire", true)]
+    [InlineData("fire mail", false)]
+    [InlineData("てすと", true)]
+    [InlineData("ＦＩＲＥ", true)]
+    [InlineData("org web", true)]
+    public void EveryWordIsFoundInTheTitleOrTheProgram(string query, bool found) =>
+        Assert.Equal(found, LauncherModel.Matches(query, "テスト - Mozilla Firefox", "Web Browser (org)"));
 
     /// <summary>
     /// Over a fullscreen window it covers the panel's place too, and the

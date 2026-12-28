@@ -38,7 +38,8 @@ sealed class KeyHint : StackPanel
         Children.Add(Word(after));
     }
 
-    static TextBlock Word(string text) => new()
+    /// <summary>Words of a hint, also one without a key.</summary>
+    public static TextBlock Word(string text) => new()
     {
         Text = text,
         Classes = { "muted" },

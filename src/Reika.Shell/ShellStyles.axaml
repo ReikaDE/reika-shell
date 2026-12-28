@@ -159,6 +159,27 @@
         <Setter Property="EdgeThickness" Value="1" />
       </Style>
 
+      <!-- The overview's "+" (rk-ov-add) and "→ n" (rk-ov-chip). -->
+      <Style Selector="^.add">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Plate}" />
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.InkMuted}" />
+        <Setter Property="FocusAdorner" Value="{StaticResource Reika.FocusRing.Square}" />
+      </Style>
+      <Style Selector="^.chip">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface100}" />
+        <Setter Property="Padding" Value="6,2" />
+      </Style>
+      <Style Selector="^.add /template/ r|ChamferBorder#frame, ^.chip /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.LineStrong}" />
+        <Setter Property="EdgeThickness" Value="1" />
+      </Style>
+      <Style Selector="^.add:pointerover, ^.chip:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Cyan}" />
+      </Style>
+      <Style Selector="^.add:pointerover /template/ r|ChamferBorder#frame, ^.chip:pointerover /template/ r|ChamferBorder#frame">
+        <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
+      </Style>
+
       <!-- The launcher's power buttons (rk-tray-item): 28 × 28, ink-muted. -->
       <Style Selector="^.power">
         <Setter Property="Width" Value="28" />
