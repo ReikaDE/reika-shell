@@ -53,6 +53,7 @@ sealed class BluetoothApplet : ShellApplet
         : base(panel, at, "BluetoothApplet", "bluetooth", 360, () => Strings.Bluetooth, "bluetooth")
     {
         _bluetooth = bluetooth;
+        SettingsGear("BluetoothSettings", "bluetooth", () => Strings.BluetoothSettings);
         _power.Asked += (_, on) => Log.Run(TurnAsync(on), "bluetooth");
         _visible.Asked += (_, on) => SetVisible(on);
         _turnOn.Click += (_, _) => Log.Run(TurnAsync(true), "bluetooth");

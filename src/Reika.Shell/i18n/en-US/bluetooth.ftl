@@ -4,6 +4,8 @@
 # The Bluetooth applet (the tray's Bluetooth icon).
 
 bluetooth = Bluetooth
+# The gear in the header.
+bluetooth-settings = Bluetooth settings
 
 ## The toggles, with their state below. The words are short: two toggles
 ## share the applet's width.

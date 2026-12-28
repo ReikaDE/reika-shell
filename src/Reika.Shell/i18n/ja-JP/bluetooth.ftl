@@ -4,6 +4,7 @@
 # Bluetooth アプレット。
 
 bluetooth = Bluetooth
+bluetooth-settings = Bluetooth の設定
 
 bluetooth-on = オン
 bluetooth-off = オフ

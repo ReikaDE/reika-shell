@@ -54,6 +54,8 @@ sealed class AppLauncher : UserControl
             _view = LauncherView.All;
 
         _search = new TextBox { Name = "LauncherSearch", Classes = { "search" } };
+        _search.Bind(TextBox.PlaceholderTextProperty, L.Observe(() => Strings.ShellLauncherSearch));
+        _search.Bind(Avalonia.Automation.AutomationProperties.NameProperty, L.Observe(() => Strings.ShellLauncherSearch));
         var key = new TextBlock { Text = Strings.ShellLauncherKey, FontSize = 11, LineHeight = 14, Classes = { "mono", "muted" } };
         var kbd = new ChamferBorder { Child = key, Padding = new Thickness(5, 1), EdgeThickness = 1, Margin = new Thickness(8, 0, 0, 0) };
         kbd.Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("line-strong"));

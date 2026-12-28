@@ -48,8 +48,8 @@ public sealed class BluetoothTests
         wait 1500
         """;
 
-    // Close, the two toggles, then the first device; and down from there.
-    static string ToDevice(int number) => Keys("tab", 4) + Keys("down", number);
+    // The gear, Close, the two toggles, then the first device; and down from there.
+    static string ToDevice(int number) => Keys("tab", 5) + Keys("down", number);
 
     [Fact]
     public async Task PairsAPhoneByComparingCodes()
@@ -130,7 +130,7 @@ public sealed class BluetoothTests
     {
         await using var run = await Run.StartAsync("manage", Language, $"""
             {OpenIt(Language)}
-            {Keys("tab", 3)}
+            {Keys("tab", 4)}
             key enter
             wait 600
             screenshot SHOTS/bt-visible.png
@@ -146,15 +146,15 @@ public sealed class BluetoothTests
             {Keys("tab", 2)}
             key enter
             wait 1000
-            {Keys("tab", 2)}
+            {Keys("tab", 3)}
             key enter
             wait 1500
             screenshot SHOTS/bt-off.png
-            {Keys("tab", 3)}
+            {Keys("tab", 4)}
             key enter
             wait 2000
             screenshot SHOTS/bt-on-again.png
-            {Keys("tab", 3)}
+            {Keys("tab", 4)}
             key enter
             wait 600
             key esc
@@ -257,7 +257,7 @@ public sealed class BluetoothTests
             wait 1000
             click {Button(language)} {Y}
             wait 1000
-            {Keys("tab", 2)}
+            {Keys("tab", 3)}
             key enter
             wait 1000
             screenshot SHOTS/bt-text-{language}-6.png
@@ -279,6 +279,23 @@ public sealed class BluetoothTests
         Assert.All(texts.Where(l => l.StartsWith("text: cut ", StringComparison.Ordinal)), l => Assert.EndsWith(": " + LongName, l, StringComparison.Ordinal));
         if (language == "qps-ploc")
             Assert.DoesNotContain(texts, l => l.StartsWith("text: plain ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheGearOpensTheSettings()
+    {
+        await using var run = await Run.StartAsync("gear", Language, $"""
+            {OpenIt(Language)}
+            key tab
+            wait 200
+            screenshot SHOTS/bt-gear.png
+            key enter
+            wait 60000
+            """);
+        await run.UntilAsync(l => l.EndsWith("bluetooth closed", StringComparison.Ordinal));
+        for (var i = 0; i < 100 && run.SettingsAsked.Length == 0; i++)
+            await Task.Delay(50, Token);
+        Assert.Equal("--page bluetooth\n", run.SettingsAsked);
     }
 
     // ---- The icon ----
@@ -346,6 +363,11 @@ public sealed class BluetoothTests
                 if (present)
                     await run.AppearAsync();
 
+                // For the gear.
+                var settings = Path.Combine(run._folder, "reika-settings");
+                File.WriteAllText(settings, "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/settings-asked\"\n");
+                File.SetUnixFileMode(settings, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
                 // The same space on the screen at every scale.
                 var scale = double.Parse(Set("REIKA_SHOTS_SCALE") ?? "1", CultureInfo.InvariantCulture);
                 run._compositor = await HeadlessCompositor.StartAsync(program!,
@@ -364,7 +386,7 @@ public sealed class BluetoothTests
                 // Without the network there is no radio switch: never the machine's.
                 run._shell = run._compositor.Start(Shell, ["--no-tray", "--no-audio", "--no-polkit", "--no-power-key", "--no-theme-export", "--no-network",
                     "--language", language, .. theme, "--notifications-bus", run._bus.Address, "--power-bus", run._bus.Address,
-                    "--bluetooth-bus", run._bus.Address], environment);
+                    "--bluetooth-bus", run._bus.Address, "--settings", settings], environment);
                 run._shell.OutputDataReceived += run.Heard;
                 run._shell.ErrorDataReceived += run.Heard;
                 run._shell.BeginOutputReadLine();
@@ -377,6 +399,9 @@ public sealed class BluetoothTests
                 throw;
             }
         }
+
+        /// <summary>What the settings app was started with.</summary>
+        public string SettingsAsked => Path.Combine(_folder, "settings-asked") is var file && File.Exists(file) ? File.ReadAllText(file) : "";
 
         /// <summary>BlueZ starts.</summary>
         public async Task AppearAsync()
