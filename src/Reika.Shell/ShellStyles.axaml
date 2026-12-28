@@ -225,6 +225,27 @@
         <Setter Property="Foreground" Value="{DynamicResource Reika.Brush.Cyan}" />
       </Style>
     </ControlTheme>
+
+    <!-- A zone of the snap layouts menu: the border has the layout's color,
+         which parts it from its neighbors. -->
+    <ControlTheme x:Key="Reika.Shell.SnapZone" TargetType="Button">
+      <Setter Property="Background" Value="{DynamicResource Reika.Brush.Surface400}" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{DynamicResource Reika.Brush.Surface200}" Padding="2">
+            <Border Background="{TemplateBinding Background}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Cyan}" />
+      </Style>
+      <Style Selector="^:focus-visible">
+        <Setter Property="Background" Value="{DynamicResource Reika.Brush.Cyan}" />
+      </Style>
+    </ControlTheme>
   </Styles.Resources>
 
   <Style Selector="TextBlock.clock-time">

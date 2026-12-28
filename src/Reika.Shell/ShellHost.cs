@@ -225,6 +225,7 @@ static class ShellHost
         ShellWindows.LauncherRequested += (_, output) => ToggleLauncher(output);
         Switcher.SwitcherHost.Start();
         Overview.OverviewHost.Start();
+        Snapping.SnapMenuHost.Start();
         ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
         Reconcile();
     }
