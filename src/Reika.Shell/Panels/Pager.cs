@@ -15,18 +15,15 @@ using L = Reika.Localization.Localization;
 namespace Reika.Shell.Panels;
 
 /// <summary>
-/// The panel's desktops: one 34 × 22 miniature each, 3 px apart, with its
-/// windows drawn as outlines (the active one filled cyan); the current
+/// The panel's desktops: one 34 × 22 miniature each, 3 px apart, with the
+/// windows it has on the panel's screen drawn as outlines where they are
+/// (the active one filled cyan); the current
 /// desktop tinted cyan. A click shows a desktop; the wheel steps through
 /// them. Hidden with only one desktop.
 /// </summary>
 sealed class Pager : StackPanel
 {
     const double DeskWidth = 34, DeskHeight = 22;
-
-    // Where outlines go, in parts of the miniature: the window list has no
-    // geometry, so windows are drawn cascaded, the most recent on top.
-    static readonly (double X, double Y)[] Cascade = [(0.12, 0.16), (0.3, 0.3), (0.2, 0.44), (0.42, 0.22)];
 
     readonly PanelWindow _panel;
 
@@ -41,12 +38,14 @@ sealed class Pager : StackPanel
         Margin = panel.Vertical ? new Thickness(0, 6) : new Thickness(6, 0);
         ShellWindows.DesktopsChanged += OnChanged;
         ShellWindows.WindowsChanged += OnChanged;
+        ShellWindows.PlacesChanged += OnChanged;
         L.LanguageChanged += OnChanged;
         Appearance.Changed += OnAppearance;
         panel.Closed += (_, _) =>
         {
             ShellWindows.DesktopsChanged -= OnChanged;
             ShellWindows.WindowsChanged -= OnChanged;
+            ShellWindows.PlacesChanged -= OnChanged;
             L.LanguageChanged -= OnChanged;
             Appearance.Changed -= OnAppearance;
         };
@@ -75,21 +74,13 @@ sealed class Pager : StackPanel
     {
         var windows = ShellWindows.Windows.Where(w => w.Desktop == desk.Number && w.Parent is null && !w.IsMinimized).ToList();
         var canvas = new Canvas { Width = DeskWidth, Height = DeskHeight, ClipToBounds = true };
-        var shown = windows.TakeLast(Cascade.Length).ToList();
-        for (var i = 0; i < shown.Count; i++)
+        foreach (var (w, place) in DesktopMap.Of(windows, _panel.OutputName, new Size(DeskWidth, DeskHeight)))
         {
-            var w = shown[i];
-            var (x, y) = Cascade[i];
-            var outline = new Rectangle
-            {
-                Width = Math.Round(DeskWidth * 0.46),
-                Height = Math.Round(DeskHeight * 0.46),
-                StrokeThickness = 1,
-            };
+            var outline = new Rectangle { Width = place.Width, Height = place.Height, StrokeThickness = 1 };
             outline.Res(Shape.StrokeProperty, Ui.Brush(desk.Active ? "cyan" : "ink-muted"));
             outline.Res(Shape.FillProperty, Ui.Brush(TaskFocus.IsActive(w) ? "cyan" : "surface-400"));
-            Canvas.SetLeft(outline, Math.Round(DeskWidth * x));
-            Canvas.SetTop(outline, Math.Round(DeskHeight * y));
+            Canvas.SetLeft(outline, place.X);
+            Canvas.SetTop(outline, place.Y);
             canvas.Children.Add(outline);
         }
         var edge = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false };
