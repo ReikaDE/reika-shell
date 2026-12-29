@@ -7,13 +7,20 @@ button, the task manager, the desktop pager, the tray, and the clock with
 its calendar; the launcher, which Meta opens on the screen under the
 pointer; the window switcher (Alt+Tab, whose keys the compositor has); the
 overview of the desktops and their windows (Meta+W); the menu of snap
-layouts at a window's maximize button (Meta+Z); and the desktop under the
+layouts at a window's maximize button (Meta+Z); what was copied lately
+(Meta+V); and the desktop under the
 windows, with the wallpaper and, on the primary screen, the Desktop
 folder's icons. It runs as a privileged
-client of `reika-comp` (the `windows` group, which the compositor gives
-`/usr/lib/reika-shell/reika-shell`) and reads its settings from
+client of `reika-comp` (the `windows` and `clipboard` groups, which the
+compositor gives `/usr/lib/reika-shell/reika-shell`) and reads its settings from
 `~/.config/reika/shell/shell.toml`; `src/Reika.Shell/Resources/shell.toml`
 documents every setting.
+
+The clipboard's history has text, pictures, and files, at most 50 entries,
+only in memory: it is gone at logout, and never written to disk or to a
+log. What password managers mark as secret (`x-kde-passwordManagerHint`)
+is not kept. What was copied last stays on the clipboard when its program
+closes. A switch in the popup turns the history off and forgets it.
 
 The network icon and its applet work through NetworkManager, and the icon
 is hidden where that does not run: the networks in range, joining one

@@ -58,6 +58,12 @@ first-day = "auto"
 # are not installed are left out. The launcher's menu writes this list.
 favorites = ["Alacritty.desktop", "firefox.desktop", "org.kde.dolphin.desktop"]
 
+[clipboard]
+# Keep what was copied lately (text, pictures, and files), for Meta+V: at
+# most 50 entries, only in memory, gone at logout. What password managers
+# mark as secret is not kept. The switch in the popup writes this.
+history = true
+
 [desktop]
 # A picture for every screen's desktop, as a full path; empty for Reika's
 # own skyline.

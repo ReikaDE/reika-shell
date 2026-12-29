@@ -86,9 +86,24 @@ static class ShellHost
             return;
         Settings = Settings with { Favorites = favorites };
         Log.Write($"settings: favorites {string.Join(", ", favorites)}");
+        Save("launcher", "favorites", ConfigEditor.Array(favorites));
+    }
+
+    /// <summary>Keeps what is copied, or stops and forgets it, now and in the user's <c>shell.toml</c>.</summary>
+    public static void SetClipboardHistory(bool keep)
+    {
+        if (Settings.ClipboardHistory == keep)
+            return;
+        Settings = Settings with { ClipboardHistory = keep };
+        Log.Write($"settings: clipboard history {(keep ? "on" : "off")}");
+        Save("clipboard", "history", ConfigEditor.Bool(keep));
+    }
+
+    static void Save(string section, string key, string value)
+    {
         try
         {
-            SettingsFile.Save(ShellSettings.Layers, "launcher", "favorites", ConfigEditor.Array(favorites));
+            SettingsFile.Save(ShellSettings.Layers, section, key, value);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ConfigException)
         {
@@ -115,6 +130,7 @@ static class ShellHost
         CloseLauncher();
         if (wasHere || ShellOutputs.Current.All(o => o.Name != output))
             return;
+        Clipboard.ClipboardHost.Close();
         var window = new Launcher.LauncherWindow(output);
         _launcher = window;
         window.Closed += (_, _) =>
@@ -226,6 +242,7 @@ static class ShellHost
         Switcher.SwitcherHost.Start();
         Overview.OverviewHost.Start();
         Snapping.SnapMenuHost.Start();
+        Clipboard.ClipboardHost.Start();
         ShellWindows.PrimaryOutputChanged += (_, _) => Reconcile();
         Reconcile();
     }

@@ -129,6 +129,9 @@ public sealed record ShellSettings
     /// <summary>The Favorites category, as desktop entry IDs.</summary>
     public IReadOnlyList<string> Favorites { get; init; } = ["Alacritty.desktop", "firefox.desktop", "org.kde.dolphin.desktop"];
 
+    /// <summary>Whether what is copied is kept, for Meta+V.</summary>
+    public bool ClipboardHistory { get; init; } = true;
+
     /// <summary>The wallpaper's path; empty for Reika's own.</summary>
     public string Wallpaper { get; init; } = "";
 
@@ -241,6 +244,7 @@ public sealed record ShellSettings
             WorldClocks = s.Get<TomlArray>("clock.world-clocks").OfType<string>().ToList(),
             FirstDay = Choice<DayOfWeek?>("clock.first-day", null, ("auto", null), ("monday", DayOfWeek.Monday), ("sunday", DayOfWeek.Sunday), ("saturday", DayOfWeek.Saturday)),
             Favorites = s.Get<TomlArray>("launcher.favorites").OfType<string>().ToList(),
+            ClipboardHistory = s.Get<bool>("clipboard.history"),
             Wallpaper = s.Get<string>("desktop.wallpaper"),
             DesktopIcons = s.Get<bool>("desktop.icons"),
             IconTheme = s.Get<string>("icons.theme"),
@@ -262,7 +266,7 @@ public sealed record ShellSettings
         => other is not null && Edge == other.Edge && Thickness == other.Thickness && OtherScreens == other.OtherScreens
             && PrimaryTasks == other.PrimaryTasks && Grouping == other.Grouping && Labels == other.Labels
             && AutoHide == other.AutoHide && Switcher == other.Switcher && Clock24 == other.Clock24 && WorldClocks.SequenceEqual(other.WorldClocks) && FirstDay == other.FirstDay
-            && Favorites.SequenceEqual(other.Favorites) && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
+            && Favorites.SequenceEqual(other.Favorites) && ClipboardHistory == other.ClipboardHistory && Wallpaper == other.Wallpaper && DesktopIcons == other.DesktopIcons
             && IconTheme == other.IconTheme && TitleButtons == other.TitleButtons && PowerKey == other.PowerKey && TrayVisibility.Count == other.TrayVisibility.Count
             && TrayVisibility.All(p => other.TrayVisibility.TryGetValue(p.Key, out var v) && v == p.Value);
 

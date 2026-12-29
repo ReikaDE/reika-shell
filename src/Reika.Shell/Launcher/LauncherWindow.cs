@@ -3,9 +3,8 @@
 
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
-using Reika.Shell.Settings;
+using Reika.Shell.Panels;
 using Reika.Shell.Surfaces;
 
 namespace Reika.Shell.Launcher;
@@ -68,31 +67,7 @@ sealed class LauncherWindow : ShellWindow
 
     void OnSettings(object? sender, EventArgs e) => Place();
 
-    /// <summary>
-    /// At the panel's start: bottom left under a bottom panel, top left by a
-    /// top or left one, top right by a right one; clear of the panel when
-    /// this screen has one.
-    /// </summary>
-    void Place()
-    {
-        var settings = ShellHost.Settings;
-        var panel = ShellHost.All.ContainsKey(OutputName) ? settings.Thickness : 0;
-        var (h, v) = settings.Edge switch
-        {
-            PanelEdge.Top or PanelEdge.Left => (HorizontalAlignment.Left, VerticalAlignment.Top),
-            PanelEdge.Right => (HorizontalAlignment.Right, VerticalAlignment.Top),
-            _ => (HorizontalAlignment.Left, VerticalAlignment.Bottom),
-        };
-        _launcher.HorizontalAlignment = h;
-        _launcher.VerticalAlignment = v;
-        _launcher.Margin = settings.Edge switch
-        {
-            PanelEdge.Top => new Thickness(8, 8 + panel, 8, 8),
-            PanelEdge.Left => new Thickness(8 + panel, 8, 8, 8),
-            PanelEdge.Right => new Thickness(8, 8, 8 + panel, 8),
-            _ => new Thickness(8, 8, 8, 8 + panel),
-        };
-    }
+    void Place() => PanelCorner.Place(_launcher, OutputName);
 
     /// <summary>Closes it through the shell, so the launcher buttons know.</summary>
     public void CloseLauncher() => ShellHost.CloseLauncher();

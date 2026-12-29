@@ -140,7 +140,8 @@
       </Style>
 
       <!-- The launcher's programs (rk-app): a cyan haze on the one Enter
-           starts. The pointer selects too, so hovering alone lights none. -->
+           starts. The pointer selects too, so hovering alone lights none. The
+           clipboard's entries (clip) are the same. -->
       <Style Selector="^.app">
         <Setter Property="Padding" Value="4,12" />
         <Setter Property="FontSize" Value="12" />
@@ -148,13 +149,18 @@
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
       </Style>
-      <Style Selector="^.app:pointerover">
+      <Style Selector="^.clip">
+        <Setter Property="Padding" Value="12,10,40,10" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+      </Style>
+      <Style Selector="^.app:pointerover, ^.clip:pointerover">
         <Setter Property="Background" Value="Transparent" />
       </Style>
-      <Style Selector="^.app.current">
+      <Style Selector="^.app.current, ^.clip.current">
         <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
       </Style>
-      <Style Selector="^.app.current /template/ r|ChamferBorder#frame">
+      <Style Selector="^.app.current /template/ r|ChamferBorder#frame, ^.clip.current /template/ r|ChamferBorder#frame">
         <Setter Property="EdgeBrush" Value="{DynamicResource Reika.Brush.Cyan}" />
         <Setter Property="EdgeThickness" Value="1" />
       </Style>

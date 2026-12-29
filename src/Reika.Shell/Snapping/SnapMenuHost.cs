@@ -22,6 +22,7 @@ static class SnapMenuHost
         // They take the keyboard, and the overview covers the window.
         ShellHost.LauncherChanged += (_, _) => CancelIf(ShellHost.LauncherOutput is not null);
         Overview.OverviewHost.Changed += (_, _) => CancelIf(Overview.OverviewHost.Output is not null);
+        Clipboard.ClipboardHost.Changed += (_, _) => CancelIf(Clipboard.ClipboardHost.Output is not null);
         ShellWindows.ShowSnapMenu();
     }
 

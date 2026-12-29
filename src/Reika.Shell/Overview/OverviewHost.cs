@@ -46,6 +46,7 @@ static class OverviewHost
         if (wasHere || !ShellWindows.HasWindowList || ShellOutputs.Current.All(o => o.Name != output))
             return;
         ShellHost.CloseLauncher();
+        Clipboard.ClipboardHost.Close();
         // The compositor marks no window active while this has the
         // keyboard; the one that was stays shown as active.
         TaskFocus.Hold(true);
