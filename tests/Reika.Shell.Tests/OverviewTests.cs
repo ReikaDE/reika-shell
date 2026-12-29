@@ -147,6 +147,72 @@ public sealed class OverviewTests
     }
 
     /// <summary>
+    /// One window is selected, for the pointer and the keys: the active one,
+    /// also with the pointer resting on another, then the one the pointer
+    /// moves to, and then the one an arrow goes to from there.
+    /// </summary>
+    [Fact]
+    public async Task ThePointerAndTheArrowsShareOneSelection()
+    {
+        var program = HeadlessCompositor.Program;
+        Assert.SkipWhen(program is null, "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one.");
+        var folder = Directory.CreateTempSubdirectory("reika-overview-").FullName;
+        try
+        {
+            string Shot(string name) => Path.Combine(folder, name + ".png");
+            using var comp = await HeadlessCompositor.StartAsync(program!, outputs: ["1280x800"], settings: Settings,
+                script: $"""
+                    wait-windows 2 60000
+                    wait 3000
+                    move 512 300
+                    {Open}
+                    wait 1500
+                    screenshot {Shot("selected-first")}
+                    move 514 302
+                    wait 300
+                    screenshot {Shot("selected-pointed")}
+                    key right
+                    wait 300
+                    screenshot {Shot("selected-arrow")}
+                    move 516 304
+                    wait 300
+                    key enter
+                    wait 1000
+                    screenshot {Shot("selected-end")}
+                    wait 60000
+                    """);
+            using var shell = new Lines(comp.Start(Shell, [.. Arguments, "--no-notifications"]));
+            await shell.WaitFor(l => l.StartsWith("panel HEADLESS-1: layout: Launcher ", StringComparison.Ordinal));
+            using var gallery = new Lines(comp.Start(HeadlessCompositor.Gallery, ["--previews"]));
+            for (var i = 0; !File.Exists(Shot("selected-end")) && i < 600; i++)
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+
+            Assert.Equal("right", Selected(Shot("selected-first")));
+            Assert.Equal("left", Selected(Shot("selected-pointed")));
+            Assert.Equal("right", Selected(Shot("selected-arrow")));
+            const string prefix = "overview HEADLESS-1: ";
+            var log = shell.All.Where(l => l.StartsWith(prefix, StringComparison.Ordinal)).Select(l => l[prefix.Length..]).ToList();
+            var right = log.Single(l => l.StartsWith("window ", StringComparison.Ordinal))["window ".Length..];
+            var chosen = log.Single(l => l.StartsWith("chose ", StringComparison.Ordinal))["chose ".Length..];
+            Assert.NotEqual(right, chosen);
+        }
+        finally
+        {
+            Keep(folder);
+        }
+
+        // By the line around the cards, which are 240 wide and 16 apart.
+        static string Selected(string shot)
+        {
+            using var picture = SKBitmap.Decode(shot);
+            var lit = new[] { ("left", 392), ("right", 648) }
+                .Where(c => picture.GetPixel(c.Item2, 300) is { Red: < 80, Green: > 180, Blue: > 180 }).Select(c => c.Item1);
+            return string.Join(" and ", lit);
+        }
+    }
+
+    /// <summary>
     /// Typing searches every desktop's windows, and Escape first ends the
     /// search. A window goes to another desktop by dragging and by its
     /// button; a drag that ends beside the desktops, or with Escape, does

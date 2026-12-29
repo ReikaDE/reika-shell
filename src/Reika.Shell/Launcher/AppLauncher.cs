@@ -23,8 +23,8 @@ namespace Reika.Shell.Launcher;
 /// the categories, and the power buttons; on the right a greeting, the
 /// search field, and the programs, four to a row. Typing searches every
 /// program's names, descriptions, and keywords in every language; Enter
-/// starts the first result, or the one the arrows moved to. A right click
-/// adds a program to the favorites or takes it out.
+/// starts the first result, or the one the arrows or the pointer moved to.
+/// A right click adds a program to the favorites or takes it out.
 /// </summary>
 sealed class AppLauncher : UserControl
 {
@@ -41,6 +41,7 @@ sealed class AppLauncher : UserControl
     readonly List<(Button Button, DesktopEntry Entry)> _apps = [];
     LauncherView _view = LauncherView.Favorites;
     int _current;
+    Point? _pointer;
 
     public AppLauncher(LauncherWindow window)
     {
@@ -319,6 +320,8 @@ sealed class AppLauncher : UserControl
         var tip = entry.Comment?.For(culture) is { Length: > 0 } comment ? $"{name}\n{comment}" : name;
         ToolTip.SetTip(button, tip);
         button.Click += (_, _) => Start(entry);
+        // Tab goes from program to program, too.
+        button.GotFocus += (_, _) => SetCurrent(_apps.FindIndex(a => a.Button == button));
         button.ContextRequested += (_, e) =>
         {
             Favorite(button, entry);
@@ -357,11 +360,50 @@ sealed class AppLauncher : UserControl
 
     void SetCurrent(int index)
     {
+        Mark(index);
+        if (_apps.Count > 0)
+            _apps[_current].Button.BringIntoView();
+    }
+
+    void Mark(int index)
+    {
         _current = _apps.Count == 0 ? 0 : Math.Clamp(index, 0, _apps.Count - 1);
         for (var i = 0; i < _apps.Count; i++)
             _apps[i].Button.Classes.Set("current", i == _current);
-        if (_apps.Count > 0)
-            _apps[_current].Button.BringIntoView();
+    }
+
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        OnPointer(e);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        OnPointer(e);
+    }
+
+    /// <summary>
+    /// Selects the program the pointer moved to, so that it and the arrows
+    /// share one selection. One that only lies under the pointer, because
+    /// the launcher opened there, a search changed, or the list scrolled, is
+    /// not meant. The list does not scroll to it, or it would run away.
+    /// </summary>
+    void OnPointer(PointerEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        var moved = _pointer is { } before && before != at;
+        _pointer = at;
+        if (!moved || e.Pointer.Type == PointerType.Touch)
+            return;
+        var index = _apps.FindIndex(a => a.Button.IsPointerOver);
+        if (index < 0 || index == _current)
+            return;
+        // The keyboard stays in the search field, but does not stay on another program.
+        if (_apps.Exists(a => a.Button.IsFocused))
+            _search.Focus();
+        Mark(index);
     }
 
     void OnKey(object? sender, KeyEventArgs e)

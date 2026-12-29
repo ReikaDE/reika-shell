@@ -28,6 +28,7 @@ sealed class OverviewWindow : ShellWindow
     bool _covers, _active;
     object? _pressed;
     Point _pressedAt;
+    Point? _pointer;
     WindowDrag? _drag;
 
     public OverviewWindow(string output)
@@ -58,6 +59,8 @@ sealed class OverviewWindow : ShellWindow
             _pressedAt = e.GetPosition(_root);
             _pressed = e.GetCurrentPoint(_root).Properties.IsLeftButtonPressed ? Target(_pressedAt) : null;
         };
+        _root.PointerEntered += (_, e) => OnPointer(e);
+        _root.PointerMoved += (_, e) => OnPointer(e);
         _root.PointerMoved += OnMoved;
         _root.PointerReleased += OnReleased;
         // Bubbles from what lost it: the card's, once the drag begins, is not the drag's end.
@@ -155,6 +158,20 @@ sealed class OverviewWindow : ShellWindow
         if (hit?.FindAncestorOfType<OverviewCard>(includeSelf: true) is { } card)
             return card;
         return hit is not null && _view.IsBackground(hit) ? _root : null;
+    }
+
+    /// <summary>
+    /// Selects what the pointer moved to, so that it and the arrows share
+    /// one selection. What only lies under the pointer, because the overview
+    /// opened there or changed, is not meant.
+    /// </summary>
+    void OnPointer(PointerEventArgs e)
+    {
+        var at = e.GetPosition(_root);
+        var moved = _pointer is { } before && before != at;
+        _pointer = at;
+        if (moved && _drag is null && e.Pointer.Type != PointerType.Touch)
+            _view.SelectAt(this.InputHitTest(at) as Visual);
     }
 
     /// <summary>

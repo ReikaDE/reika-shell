@@ -318,6 +318,14 @@ sealed class OverviewView : UserControl
     /// <summary>Selects the active window, if it is there.</summary>
     public void SelectActive() => Select(_cards.Values.FirstOrDefault(c => TaskFocus.IsActive(c.Window)));
 
+    /// <summary>Selects the window or the program the pointer moved to; beside them, the last one stays selected.</summary>
+    public void SelectAt(Visual? hit)
+    {
+        var item = (Control?)hit?.FindAncestorOfType<OverviewCard>(includeSelf: true) ?? hit?.FindAncestorOfType<OverviewApp>(includeSelf: true);
+        if (item is not null && item != Selected)
+            Select(item);
+    }
+
     /// <summary>Selects what is beside, above, or below the selected window or program; the first one when there is none.</summary>
     public void Move(Key key)
     {

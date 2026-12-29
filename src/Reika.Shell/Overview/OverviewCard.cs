@@ -15,8 +15,8 @@ namespace Reika.Shell.Overview;
 
 /// <summary>
 /// A window in the overview: its live picture over its icon and title. The
-/// active one glows. Pointed at or selected, it has a button for every other
-/// desktop, which moves it there.
+/// active one glows. The selected one has a button for every other desktop,
+/// which moves it there.
 /// </summary>
 sealed class OverviewCard : SwitcherEntry
 {
@@ -113,14 +113,13 @@ sealed class OverviewCard : SwitcherEntry
 
     protected override void Paint()
     {
-        var on = IsSelected || IsPointerOver;
-        if (on)
+        if (IsSelected)
             _frame.Res(Border.BackgroundProperty, Ui.Brush("cyan-haze"));
         else
             _frame.Background = null;
-        _line.IsVisible = on;
+        _line.IsVisible = IsSelected;
         // Only one thing can lie over the picture.
-        _picture.Over = on && _moves.Children.Count > 0 ? _moves : _minimized;
+        _picture.Over = IsSelected && _moves.Children.Count > 0 ? _moves : _minimized;
         var active = TaskFocus.IsActive(Window);
         _view.Res(Border.BorderBrushProperty, Ui.Brush(active ? "cyan" : "line"));
         if (active)

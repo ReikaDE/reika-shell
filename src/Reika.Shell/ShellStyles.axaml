@@ -139,8 +139,8 @@
         <Setter Property="AccentThickness" Value="2" />
       </Style>
 
-      <!-- The launcher's programs (rk-app): a cyan haze on hover, and on
-           the one Enter starts. -->
+      <!-- The launcher's programs (rk-app): a cyan haze on the one Enter
+           starts. The pointer selects too, so hovering alone lights none. -->
       <Style Selector="^.app">
         <Setter Property="Padding" Value="4,12" />
         <Setter Property="FontSize" Value="12" />
@@ -149,7 +149,7 @@
         <Setter Property="VerticalAlignment" Value="Stretch" />
       </Style>
       <Style Selector="^.app:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
+        <Setter Property="Background" Value="Transparent" />
       </Style>
       <Style Selector="^.app.current">
         <Setter Property="Background" Value="{DynamicResource Reika.Brush.CyanHaze}" />
