@@ -21,7 +21,7 @@ sealed class SnapMenuWindow : ShellWindow
     const double Gap = 4;
 
     readonly ShellSnapMenu _menu;
-    readonly SnapLayouts _layouts = new();
+    readonly SnapLayouts _layouts;
 
     public SnapMenuWindow(ShellSnapMenu menu)
         : base(new ShellSurfaceOptions
@@ -37,6 +37,7 @@ sealed class SnapMenuWindow : ShellWindow
         })
     {
         _menu = menu;
+        _layouts = new SnapLayouts(menu.ByKey);
         Width = SnapLayouts.MenuWidth;
         Height = SnapLayouts.MenuHeight;
         this.Res(BackgroundProperty, Ui.Brush("surface-100"));

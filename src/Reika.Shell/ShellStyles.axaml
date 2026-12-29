@@ -239,7 +239,8 @@
           </Border>
         </ControlTemplate>
       </Setter>
-      <Style Selector="^:pointerover">
+      <!-- With the keyboard, only the zone that has it looks chosen. -->
+      <Style Selector="^:not(.keys):pointerover">
         <Setter Property="Background" Value="{DynamicResource Reika.Brush.Cyan}" />
       </Style>
       <Style Selector="^:focus-visible">

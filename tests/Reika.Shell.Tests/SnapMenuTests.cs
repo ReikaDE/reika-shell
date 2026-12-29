@@ -141,6 +141,45 @@ public sealed class SnapMenuTests
     }
 
     /// <summary>
+    /// Opened by the key, it shows one zone as chosen: the first, also with
+    /// the pointer resting on another, then the one the pointer moves to,
+    /// and then the one an arrow goes to from there.
+    /// </summary>
+    [Fact]
+    public async Task ThePointerAndTheArrowsShareOneChoice()
+    {
+        var log = await Run("1280x800", $"""
+            move 760 420
+            {Open}
+            screenshot SHOT/first.png
+            move 758 418
+            wait 300
+            screenshot SHOT/pointed.png
+            key left
+            wait 300
+            screenshot SHOT/arrow.png
+            key enter
+            wait 1000
+            """, shot =>
+        {
+            // The first half, the right upper quarter, and the whole
+            // screen, away from the pointer.
+            (int X, int Y)[] zones = [(580, 358), (684, 397), (716, 393)];
+            bool[] Lit(string name)
+            {
+                using var picture = shot(name);
+                var colors = zones.Select(z => picture.GetPixel(z.X, z.Y)).ToArray();
+                Assert.Equal(2, colors.Distinct().Count());
+                return [.. colors.Select(c => colors.Count(o => o == c) == 1)];
+            }
+            Assert.Equal([true, false, false], Lit("first"));
+            Assert.Equal([false, false, true], Lit("pointed"));
+            Assert.Equal([false, true, false], Lit("arrow"));
+        });
+        Assert.Equal(["opened at 554,303, scale 1", "chose 12600 0 25200 12600", "closed"], log);
+    }
+
+    /// <summary>
     /// Escape closes it, and so do the launcher and the overview, which
     /// have the keyboard then; neither has the menu over it.
     /// </summary>

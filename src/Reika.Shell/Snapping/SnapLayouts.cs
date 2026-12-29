@@ -25,9 +25,16 @@ sealed class SnapLayouts : UserControl
     const int Columns = 3, Whole = ShellZone.Whole, Half = Whole / 2, Third = Whole / 3, Main = Whole / 5 * 3;
 
     readonly List<Button> _zones = [];
+    readonly bool _keys;
+    Point? _pointer;
 
-    public SnapLayouts()
+    /// <param name="keys">
+    /// Whether the menu has the keyboard. Then the zone with the keyboard is
+    /// the only one that looks chosen, and the pointer takes it along.
+    /// </param>
+    public SnapLayouts(bool keys)
     {
+        _keys = keys;
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,*,*"),
@@ -86,6 +93,7 @@ sealed class SnapLayouts : UserControl
         {
             var zone = zones[i];
             var button = new Button { Tag = zone };
+            button.Classes.Set("keys", _keys);
             button.Res(ThemeProperty, "Reika.Shell.SnapZone");
             AutomationProperties.SetName(button, zones.Length == 1 ? name : Strings.ShellSnapZone(name, i + 1));
             AutomationProperties.SetControlTypeOverride(button, AutomationControlType.MenuItem);
@@ -98,6 +106,31 @@ sealed class SnapLayouts : UserControl
         layout.Res(Border.BorderBrushProperty, Ui.Brush("line"));
         ToolTip.SetTip(layout, name);
         return layout;
+    }
+
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        OnPointer(e);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        OnPointer(e);
+    }
+
+    /// <summary>
+    /// Puts the keyboard on the zone the pointer moved to. One that only
+    /// lies under the pointer, because the menu opened there, is not meant.
+    /// </summary>
+    void OnPointer(PointerEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        var moved = _pointer is { } before && before != at;
+        _pointer = at;
+        if (_keys && moved && _zones.Find(z => z.IsPointerOver) is { IsFocused: false } zone)
+            zone.Focus(NavigationMethod.Directional);
     }
 
     /// <summary>Puts the keyboard on the first zone, unless it is on one.</summary>
