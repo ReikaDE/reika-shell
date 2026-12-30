@@ -16,8 +16,9 @@ namespace Reika.Shell.Auth;
 /// typed stays in a pinned buffer of its own, never in a string or a
 /// TextBox's undo history, and is wiped when it is taken or cleared. It
 /// shows one dot per character. Enter submits; Escape, Ctrl+U, and
-/// Ctrl+Backspace clear. It also guesses Caps Lock from the letters typed
-/// (the toolkit does not tell its state).
+/// Ctrl+Backspace clear. A key pressed with Ctrl, Alt, or Meta types nothing:
+/// it is a shortcut, not a part of the password. The field also guesses Caps
+/// Lock from the letters typed (the toolkit does not tell its state).
 /// </summary>
 sealed class PasswordField : Control
 {
@@ -27,6 +28,7 @@ sealed class PasswordField : Control
     readonly char[] _buffer = GC.AllocateArray<char>(Capacity, pinned: true);
     int _length;
     bool _shift;
+    bool _shortcut;
     bool? _capsLock;
     bool _invalid;
 
@@ -110,6 +112,9 @@ sealed class PasswordField : Control
         if (!IsEnabled || e.Text is not { Length: > 0 } text)
             return;
         e.Handled = true;
+        // The toolkit makes text of a key with Alt or Meta as well.
+        if (_shortcut)
+            return;
         var added = false;
         foreach (var c in text)
         {
@@ -127,6 +132,8 @@ sealed class PasswordField : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         _shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        // AltGr is none of these, so its characters are typed.
+        _shortcut = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0;
         if (e.Key == Key.CapsLock && _capsLock is { } caps)
             SetCapsLock(!caps);
         if (!IsEnabled)

@@ -97,6 +97,34 @@ public sealed class LockTests
     }
 
     /// <summary>
+    /// A shortcut pressed while locked types nothing: with Meta, Alt, or Ctrl
+    /// held, the letter is not part of the password. With Shift, it is.
+    /// </summary>
+    [Theory]
+    [InlineData("super", false)]
+    [InlineData("alt", false)]
+    [InlineData("ctrl", false)]
+    [InlineData("shift", true)]
+    public async Task AShortcutTypesNothing(string modifier, bool types)
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 8000
+            key {modifier} down
+            {LockRun.Type("v")}
+            key {modifier} up
+            {LockRun.Type(Password)}
+            key return tap
+            wait 120000
+            """);
+        await run.WaitFor("a checked password", r => r.LockLines.Any(l =>
+            l == "lock: unlocked" || l.StartsWith("lock: wrong password", StringComparison.Ordinal)));
+        Assert.Equal(types, run.LockLines.Any(l => l.StartsWith("lock: wrong password", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
     /// Two screens: the password panel is where the pointer is, and moves
     /// with it, clearing what was half typed. A screen plugged in while
     /// locked gets a lock; when the prompt's screen goes, the prompt moves.
