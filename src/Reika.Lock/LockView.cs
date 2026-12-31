@@ -8,6 +8,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Reika.Shell.Desktop;
@@ -47,6 +48,9 @@ sealed class LockView : Panel
     readonly ChamferBorder _auth;
     readonly TranslateTransform _shake = new();
     readonly TextBlock _status = new() { FontSize = 12, LineHeight = 16, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MinHeight = 16 };
+    readonly StackPanel _finger;
+    readonly Icon _fingerIcon = new() { Glyph = "fingerprint", Size = 16, VerticalAlignment = VerticalAlignment.Top };
+    readonly TextBlock _fingerText = new() { FontSize = 12, LineHeight = 16, MaxWidth = 268, TextWrapping = TextWrapping.Wrap };
     readonly Button _go;
     readonly Button _hint;
     readonly TextBlock _notifications = new() { Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
@@ -117,6 +121,15 @@ sealed class LockView : Panel
         _go.Click += (_, _) => Field.RaiseSubmit();
         var field = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _go, Field } };
         DockPanel.SetDock(_go, Dock.Right);
+        _finger = new StackPanel
+        {
+            Name = "LockFinger",
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Spacing = 8,
+            IsVisible = false,
+            Children = { _fingerIcon, _fingerText },
+        };
         var avatar = new Avatar(72, 30, model.Account.Name) { Corners = ChamferCorners.Diagonal, Chamfer = 10 };
         avatar.ShowUser(model.Account.Login);
         _auth = new ChamferBorder
@@ -139,6 +152,7 @@ sealed class LockView : Panel
                     new TextBlock { Text = model.Account.Name, FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }.AsData(),
                     field,
                     _status,
+                    _finger,
                 },
             },
         }.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-100"))
@@ -218,6 +232,10 @@ sealed class LockView : Panel
 
         PointerEntered += (_, _) => Activated?.Invoke(this, EventArgs.Empty);
         PointerPressed += (_, _) => Activated?.Invoke(this, EventArgs.Empty);
+        void Used(object? sender, RoutedEventArgs e) => UsedByPerson?.Invoke(this, EventArgs.Empty);
+        AddHandler(PointerMovedEvent, Used, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, Used, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, Used, RoutingStrategies.Tunnel, handledEventsToo: true);
         AttachedToVisualTree += (_, _) =>
         {
             model.Changed += OnModel;
@@ -236,6 +254,9 @@ sealed class LockView : Panel
 
     /// <summary>The pointer came here, or the plate was clicked: the prompt should move here.</summary>
     public event EventHandler? Activated;
+
+    /// <summary>A key was pressed here, or the pointer moved.</summary>
+    public event EventHandler? UsedByPerson;
 
     /// <summary>The bar's power button was pressed.</summary>
     public event EventHandler? PowerRequested;
@@ -293,6 +314,31 @@ sealed class LockView : Panel
         AutomationProperties.SetLiveSetting(_status, tone == StatusTone.Error ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
         Field.IsEnabled = enabled;
         _go.IsEnabled = enabled;
+    }
+
+    /// <summary>The line of the fingerprint reader, below the password's own.</summary>
+    public void SetFinger(FingerState state, int left)
+    {
+        _finger.IsVisible = state != FingerState.None;
+        _fingerText.Text = state switch
+        {
+            FingerState.None => "",
+            FingerState.Again => Strings.LockFingerAgain,
+            FingerState.Missed => Strings.LockFingerWrong(left),
+            FingerState.Resting => Strings.LockFingerResting,
+            FingerState.Unavailable => Strings.LockFingerUnavailable,
+            FingerState.Off => Strings.LockFingerOff,
+            _ => Strings.LockFingerReady,
+        };
+        var wrong = state is FingerState.Missed or FingerState.Off;
+        _fingerText.Res(TextBlock.ForegroundProperty, Ui.Brush(wrong ? "danger" : state == FingerState.Again ? "amber" : "ink-muted"));
+        _fingerIcon.Res(Icon.ForegroundProperty, Ui.Brush(wrong ? "danger" : state switch
+        {
+            FingerState.Ready => "cyan",
+            FingerState.Again => "amber",
+            _ => "ink-muted",
+        }));
+        AutomationProperties.SetLiveSetting(_fingerText, wrong ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
     }
 
     /// <summary>The design's short shake of a wrong password.</summary>

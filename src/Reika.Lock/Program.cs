@@ -19,7 +19,7 @@ namespace Reika.Lock;
 /// override the settings; <c>--session-bus ADDRESS</c> reads now playing
 /// and the shell's count from another bus, and <c>--no-power</c> or
 /// <c>--power-bus ADDRESS</c> change where the battery is read (tests).
-/// None of them changes how the password is checked. It exits with status
+/// None of them changes how the password or a finger is checked: PAM does. It exits with status
 /// 0 once unlocked, and on SIGTERM, SIGINT, or SIGHUP without unlocking.
 /// </summary>
 public static class Program

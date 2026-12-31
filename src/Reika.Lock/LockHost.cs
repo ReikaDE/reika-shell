@@ -20,7 +20,7 @@ namespace Reika.Lock;
 /// (and on screens plugged in later), shows the password panel on the
 /// screen that has the keyboard (the compositor gives it to the one under
 /// the pointer) and moves it with the pointer, clearing a half-typed
-/// password. Only a right password unlocks. Ending any other way (a
+/// password. Only a right password or the user's finger unlocks. Ending any other way (a
 /// signal, a crash, the compositor refusing) leaves the session locked:
 /// the compositor keeps it so and starts its locker again.
 /// </summary>
@@ -48,6 +48,8 @@ static class LockHost
     static Timer? _watchdog;
     static bool _confirmed;
     static Logins? _logins;
+    static FingerUnlock? _finger;
+    static (DateTimeOffset Wall, long Ran)? _lastTick;
     static string? _systemBus;
     static string _session = "reika-session";
 
@@ -93,6 +95,7 @@ static class LockHost
         {
             Volatile.Write(ref _confirmed, true);
             Log.Write($"lock: locked ({string.Join(", ", _lock.Windows.Keys.Order(StringComparer.Ordinal))})");
+            StartFinger(args);
         };
         _lock.Finished += (_, _) =>
         {
@@ -134,10 +137,13 @@ static class LockHost
             _moduleMessage = null;
             UpdateStatus();
         };
+        view.UsedByPerson += (_, _) => _finger?.Here();
         view.Field.CapsLockChanged += (_, _) => UpdateStatus();
         view.AttachedToVisualTree += (_, _) =>
         {
             Views.Add(view);
+            if (_finger is { } finger)
+                view.SetFinger(finger.State, finger.Left);
             if (TopLevel.GetTopLevel(view) is WindowBase window)
                 window.Activated += (_, _) => MovePrompt(view);
             Log.Write($"lock: screen {output}");
@@ -295,7 +301,7 @@ static class LockHost
                     Log.Write($"lock: {detail}");
                 Unlock();
                 return;
-            case AuthResult.Failed:
+            case AuthResult.Failed or AuthResult.TooManyTries:
                 Tries.Failed();
                 _failed = true;
                 _moduleMessage = outcome.Messages.LastOrDefault();
@@ -373,11 +379,47 @@ static class LockHost
             Log.Write($"lock: faillock: {state.Left} tries left");
     }
 
+    /// <summary>
+    /// Waits for a finger beside the password. While pam_faillock locks the
+    /// account, a finger does not unlock either, as at a login.
+    /// </summary>
+    static void StartFinger(string[] args)
+    {
+        if (_finger is not null)
+            return;
+        var finger = new FingerUnlock(Authenticators.MakeFinger(args), _model.Account.Login,
+            () => _faillock?.Forever != true && FaillockRemaining == TimeSpan.Zero, TimeProvider.System);
+        finger.Changed += (_, _) =>
+        {
+            foreach (var view in Views)
+                view.SetFinger(finger.State, finger.Left);
+        };
+        finger.Matched += (_, _) => Unlock();
+        _finger = finger;
+        Log.Run(finger.RunAsync(), "finger");
+    }
+
+    /// <summary>
+    /// Whether the computer slept since the last call: the wall clock went on
+    /// and the monotonic one did not.
+    /// </summary>
+    static bool Slept()
+    {
+        var (wall, ran) = (DateTimeOffset.UtcNow, System.Diagnostics.Stopwatch.GetTimestamp());
+        var slept = _lastTick is { } last && wall - last.Wall - System.Diagnostics.Stopwatch.GetElapsedTime(last.Ran, ran) > TimeSpan.FromSeconds(2);
+        _lastTick = (wall, ran);
+        return slept;
+    }
+
     static bool _waiting;
 
     /// <summary>Every second: the wait's countdown, and the field again when it ends.</summary>
     static void Tick()
     {
+        if (Slept())
+            _finger?.Resumed();
+        else
+            _finger?.Wake();
         var waiting = Wait > TimeSpan.Zero;
         if (waiting || _waiting)
         {
@@ -400,6 +442,7 @@ static class LockHost
         if (_lock is not { } shellLock || _unlocking)
             return;
         _unlocking = true;
+        _finger?.Stop();
         Log.Write("lock: unlocking");
         shellLock.Unlock();
         // Time for the request to reach the compositor before the
@@ -497,16 +540,20 @@ static class LockHost
     }
 }
 
-/// <summary>How the password is checked: PAM; a stand-in only in the test build.</summary>
+/// <summary>How the password and the finger are checked: PAM; stand-ins only in the test build.</summary>
 static partial class Authenticators
 {
 #if REIKA_LOCK_TEST
     public static IAuthenticator Make() => new TestAuthenticator();
 
+    public static IFingerReader MakeFinger(string[] args) => new TestFingerReader(Program.Option(args, "--finger-file"));
+
     /// <summary>The test build reads a faillock.conf only when a test names one.</summary>
     public static string? FaillockConf(string[] args) => Program.Option(args, "--faillock-conf");
 #else
     public static IAuthenticator Make() => new PamAuthenticator();
+
+    public static IFingerReader MakeFinger(string[] args) => new PamFingerReader(Program.Option(args, "--power-bus"));
 
     public static string? FaillockConf(string[] args) => Faillock.Conf;
 #endif

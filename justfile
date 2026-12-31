@@ -37,7 +37,7 @@ aot:
 
 # The shell and the lock, published with NativeAOT, into
 # $DESTDIR$PREFIX/lib/reika-shell (the path the compositor's allow list
-# names), and the lock's PAM service into $DESTDIR/usr/lib/pam.d (PAM's
+# names), and the lock's PAM services into $DESTDIR/usr/lib/pam.d (PAM's
 # own folder for packages; one in /etc/pam.d wins over it).
 install: aot
     @just destdir="{{destdir}}" prefix="{{prefix}}" install-built
@@ -48,3 +48,4 @@ install-built:
     install -Dm755 -t "{{destdir}}{{prefix}}/lib/reika-shell" artifacts/aot/Reika.Shell/reika-shell artifacts/aot/Reika.Shell/*.so
     install -Dm755 -t "{{destdir}}{{prefix}}/lib/reika-shell" artifacts/aot/Reika.Lock/reika-lock
     install -Dm644 packaging/pam/reika-lock "{{destdir}}/usr/lib/pam.d/reika-lock"
+    install -Dm644 packaging/pam/reika-lock-fingerprint "{{destdir}}/usr/lib/pam.d/reika-lock-fingerprint"

@@ -53,6 +53,101 @@ public sealed class LockTests
             Assert.DoesNotContain(texts, l => l.StartsWith("text: plain ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The user's finger unlocks beside the password: a half-typed password
+    /// stays, one not read is no wrong one, and a wrong one is counted.
+    /// </summary>
+    [Fact]
+    public async Task AFingerUnlocksBesideThePassword()
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 4000
+            {LockRun.Type("ab")}
+            wait 120000
+            """, extra: "--finger-file '{shots}/finger'");
+        await run.WaitForLock("lock: locked (HEADLESS-1)");
+        run.Finger("again");
+        run.Finger("wrong");
+        await run.WaitForLock("finger: not the user's; 4 tries left");
+        Assert.DoesNotContain(run.CompLines, l => l.Contains("session unlocked", StringComparison.Ordinal));
+        run.Finger("right");
+        await run.WaitForLock("lock: unlocked");
+        await run.WaitForComp("session unlocked");
+        Assert.DoesNotContain("lock: checking the password", run.LockLines);
+    }
+
+    /// <summary>
+    /// After five wrong fingers the user's own does nothing; the password
+    /// unlocks as always, also while the reader waits for a finger.
+    /// </summary>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(0)]
+    public async Task ThePasswordUnlocksWhateverTheReaderDoes(int wrong)
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 12000
+            {LockRun.Type(Password)}
+            key return tap
+            wait 120000
+            """, extra: "--finger-file '{shots}/finger'");
+        for (var i = 0; i < wrong; i++)
+            run.Finger("wrong");
+        if (wrong > 0)
+        {
+            await run.WaitForLock("finger: not the user's; 0 tries left");
+            run.Finger("right");
+        }
+        await run.WaitForLock("lock: unlocked");
+        await run.WaitForComp("session unlocked");
+        Assert.Single(run.LockLines, l => l == "lock: checking the password");
+        Assert.DoesNotContain("finger: it is the user's", run.LockLines);
+    }
+
+    /// <summary>Every text of the fingerprint reader is translated and fits; with <c>REIKA_SHOTS</c>, a picture of each.</summary>
+    [Theory]
+    [InlineData("ready")]
+    [InlineData("again")]
+    [InlineData("wrong")]
+    [InlineData("off")]
+    [InlineData("unavailable")]
+    public async Task TheReadersTextsAreTranslatedAndFit(string state)
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        using var run = await LockRun.StartAsync($"""
+            wait 1500
+            {LockRun.LockKeys}
+            wait 9000
+            screenshot {"{shots}"}/finger-{state}-{Language}.png
+            wait 1500
+            quit
+            """, outputs: ["1280x800"], extra: "--finger-file '{shots}/finger'", language: Language, audit: true);
+        await run.WaitForLock("lock: locked (HEADLESS-1)");
+        // Ready first, so that the reader counts as seen.
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        foreach (var what in state switch
+        {
+            "again" => ["again"],
+            "wrong" => ["wrong"],
+            "off" => Enumerable.Repeat("wrong", 5),
+            "unavailable" => ["broken"],
+            _ => Array.Empty<string>(),
+        })
+            run.Finger(what);
+        await run.WaitForComp("script: quit");
+        var texts = run.LockLines.Where(l => l.StartsWith("text: ", StringComparison.Ordinal)).ToArray();
+        Assert.True(texts.Length > 3, string.Join('\n', run.LockLines));
+        Assert.DoesNotContain(texts, l => l.StartsWith("text: cut ", StringComparison.Ordinal));
+        if (Language == "qps-ploc")
+            Assert.DoesNotContain(texts, l => l.StartsWith("text: plain ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task OnlyThePasswordUnlocksAndTheWindowGetsTheKeyboardBack()
     {

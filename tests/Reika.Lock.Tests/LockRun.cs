@@ -34,6 +34,15 @@ sealed partial class LockRun : IDisposable
     /// <summary>The test build of the lock.</summary>
     public static string Lock => Path.GetFullPath(Metadata("Lock"));
 
+    /// <summary>This repository's folder.</summary>
+    public static string Repository => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Lock)!, "../../../../.."));
+
+    /// <summary>What the stand-in for the fingerprint reader reads.</summary>
+    public string FingerFile => Path.Combine(_folder, "finger");
+
+    /// <summary>Something happens at the reader.</summary>
+    public void Finger(string what) => File.AppendAllText(FingerFile, what + "\n");
+
     public static string? SkipReason =>
         HeadlessCompositor.Program is null ? "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one."
         : !File.Exists(Lock) ? "No reika-lock-test build."
@@ -56,6 +65,8 @@ sealed partial class LockRun : IDisposable
         var folder = Directory.CreateTempSubdirectory("reika-lock-test-").FullName;
         var log = Path.Combine(folder, "lock.log");
         File.WriteAllText(log, "");
+        File.WriteAllText(Path.Combine(folder, "finger"), "");
+        extra = extra.Replace("{shots}", folder, StringComparison.Ordinal);
         var command = $"exec {(audit ? "env REIKA_TEXT_AUDIT=1 " : "")}{(zoneFile is null ? "" : $"env TZ='{zoneFile}' ")}{(picture is null ? "" : $"env REIKA_USER_PICTURE='{picture}' ")}'{Lock}' --no-power --language {language} {extra} >> '{log}' 2>&1";
         var settings = $"""
             version = 1

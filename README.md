@@ -49,6 +49,11 @@ as its `[session] locker`, and starts it again if it dies: the session
 stays locked until the lock program unlocks it. It checks the password
 through PAM with the `reika-lock` service (`packaging/pam/reika-lock`,
 installed to `/usr/lib/pam.d`; to change it, copy it to `/etc/pam.d`).
+With `fprintd` and a finger added in Settings > Users, that finger
+unlocks too, through a PAM service of its own (`reika-lock-fingerprint`),
+and the password never waits for the reader. After five wrong fingers only
+the password works until the next lock, and a minute after the last key or
+pointer movement the reader rests.
 The password panel is on the screen under the pointer; the other screens
 show the clock. It shows what is playing (MPRIS) and how many
 notifications came, never what they say.

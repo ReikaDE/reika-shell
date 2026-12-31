@@ -38,6 +38,7 @@ optdepends=('reika-settings: the links to its pages in the applets and menus'
             'bluez: the Bluetooth icon and its applet, with bluetooth.service turned on'
             'tailscale: the VPN button of the network applet'
             'gnome-themes-extra: GTK 3 programs that follow a dark theme'
+            'fprintd: unlocking the lock screen with a finger'
             'fcitx5: input methods in the launcher'
             'fcitx5-mozc: Japanese input in the launcher')
 options=(!debug !lto)

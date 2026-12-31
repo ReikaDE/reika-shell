@@ -13,6 +13,11 @@ enum AuthResult
     Success,
     /// <summary>A wrong password, or an account that may not log in now.</summary>
     Failed,
+    /// <summary>
+    /// The module's tries are used up. pam_fprintd says so of a wrong finger,
+    /// and of nothing else; for a password it is a failure like any other.
+    /// </summary>
+    TooManyTries,
     /// <summary>PAM could not be used (no service file, a module error).</summary>
     Error,
 }
@@ -37,7 +42,9 @@ interface IAuthenticator
 /// <summary>
 /// PAM, as the service <c>reika-lock</c> (<c>/usr/lib/pam.d/reika-lock</c>,
 /// which includes <c>login</c>'s auth lines; one in <c>/etc/pam.d</c>
-/// wins): <c>pam_authenticate</c>, then <c>pam_setcred</c> to refresh
+/// wins) or another one. Without the service's file it is an error: PAM
+/// would take the service <c>other</c>, whatever that allows.
+/// <c>pam_authenticate</c>, then <c>pam_setcred</c> to refresh
 /// credentials (Kerberos tickets), as swaylock does. The password is handed
 /// to the modules in memory that PAM frees, and is never in a .NET string.
 /// </summary>
@@ -61,7 +68,11 @@ sealed unsafe class PamAuthenticator : IAuthenticator
     const int PAM_ERROR_MSG = 3;
     const int PAM_TEXT_INFO = 4;
 
+    // Linux-PAM's folders for services, in its order.
+    static readonly string[] s_folders = ["/etc/pam.d", "/usr/lib/pam.d", "/usr/etc/pam.d"];
+
     readonly string? _confDir;
+    readonly string _service = Service;
 
     public PamAuthenticator() { }
 
@@ -69,7 +80,11 @@ sealed unsafe class PamAuthenticator : IAuthenticator
     /// For tests only: the service's file from this folder instead of
     /// PAM's folders. Not reachable from the command line.
     /// </summary>
-    internal PamAuthenticator(string confDir) => _confDir = confDir;
+    internal PamAuthenticator(string? confDir, string service = Service)
+    {
+        _confDir = confDir;
+        _service = service;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     struct PamMessage
@@ -115,12 +130,39 @@ sealed unsafe class PamAuthenticator : IAuthenticator
     {
         public byte* Password;
         public int Length;
+        public Action<bool>? Heard;
         public readonly List<string> Messages = [];
     }
 
-    public AuthOutcome Authenticate(string user, ReadOnlySpan<byte> password)
+    /// <summary>Whether PAM finds a file for the service.</summary>
+    bool HasService()
     {
-        var conversation = new Conversation();
+        foreach (var folder in _confDir is null ? s_folders : [_confDir])
+        {
+            try
+            {
+                File.OpenHandle(Path.Join(folder, _service)).Dispose();
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // The next one.
+            }
+        }
+        return false;
+    }
+
+    public AuthOutcome Authenticate(string user, ReadOnlySpan<byte> password) => Authenticate(user, password, null);
+
+    /// <summary>
+    /// The same, and <paramref name="heard"/> is called for each message of a
+    /// module as it comes, on this thread: true for a problem.
+    /// </summary>
+    public AuthOutcome Authenticate(string user, ReadOnlySpan<byte> password, Action<bool>? heard)
+    {
+        if (!HasService())
+            return new AuthOutcome(AuthResult.Error, [], $"no PAM service {_service}");
+        var conversation = new Conversation { Heard = heard };
         var handle = GCHandle.Alloc(conversation);
         try
         {
@@ -129,7 +171,7 @@ sealed unsafe class PamAuthenticator : IAuthenticator
                 conversation.Password = secret;
                 conversation.Length = password.Length;
                 var conv = new PamConv { Converse = &Converse, AppData = GCHandle.ToIntPtr(handle) };
-                var service = Encoding.UTF8.GetBytes(Service + "\0");
+                var service = Encoding.UTF8.GetBytes(_service + "\0");
                 var name = Encoding.UTF8.GetBytes(user + "\0");
                 nint pam = 0;
                 int status;
@@ -159,8 +201,9 @@ sealed unsafe class PamAuthenticator : IAuthenticator
                         return new AuthOutcome(AuthResult.Success, conversation.Messages,
                             refreshed == PAM_SUCCESS ? null : $"pam_setcred: {Describe(pam, refreshed)}");
                     }
-                    var result = status is PAM_AUTH_ERR or PAM_PERM_DENIED or PAM_CRED_INSUFFICIENT or PAM_USER_UNKNOWN
-                        or PAM_MAXTRIES or PAM_ACCT_EXPIRED or PAM_AUTHINFO_UNAVAIL
+                    var result = status == PAM_MAXTRIES ? AuthResult.TooManyTries
+                        : status is PAM_AUTH_ERR or PAM_PERM_DENIED or PAM_CRED_INSUFFICIENT or PAM_USER_UNKNOWN
+                        or PAM_ACCT_EXPIRED or PAM_AUTHINFO_UNAVAIL
                         ? AuthResult.Failed : AuthResult.Error;
                     return new AuthOutcome(result, conversation.Messages, $"pam_authenticate: {text}");
                 }
@@ -224,7 +267,10 @@ sealed unsafe class PamAuthenticator : IAuthenticator
                 case PAM_ERROR_MSG:
                 case PAM_TEXT_INFO:
                     if (message->Text is not null && Marshal.PtrToStringUTF8((nint)message->Text) is { Length: > 0 } text)
+                    {
                         conversation.Messages.Add(text.Trim());
+                        conversation.Heard?.Invoke(message->Style == PAM_ERROR_MSG);
+                    }
                     break;
                 default:
                     Free(answers, i);

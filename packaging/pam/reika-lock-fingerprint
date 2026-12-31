@@ -1,0 +1,17 @@
+#%PAM-1.0
+# SPDX-FileCopyrightText: 2026 ReikaDE contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# reika-lock, the lock screen: unlocking with a finger, beside the password
+# (reika-lock). The lock runs this again and again while someone is at the
+# computer and counts the wrong fingers, so one run is one finger
+# (max-tries=1); timeout is how long one run waits for it, in seconds.
+#
+# Nobody has to do anything for this to run. Whatever lets it succeed
+# without a finger opens the lock: no "sufficient", no "optional", no
+# pam_permit. As at a login, pam_nologin and an account that pam_faillock
+# locks keep a finger out too.
+
+auth requisite pam_nologin.so
+auth requisite pam_faillock.so preauth silent
+auth required  pam_fprintd.so max-tries=1 timeout=30

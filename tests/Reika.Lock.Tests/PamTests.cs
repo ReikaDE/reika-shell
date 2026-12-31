@@ -86,4 +86,52 @@ public sealed class PamTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    /// <summary>
+    /// The finger's service with PAM's own module for tests, pam_debug, in
+    /// place of pam_fprintd: only a success unlocks, and only used-up tries
+    /// are a wrong finger. A module that is not installed does not
+    /// unlock, nor does a file that is missing or empty while PAM's
+    /// <c>other</c> allows everything, nor a success without a reader.
+    /// </summary>
+    [Theory]
+    [InlineData("auth optional pam_echo.so ready\nauth required pam_permit.so", FingerResult.Match)]
+    [InlineData("auth required pam_debug.so auth=maxtries", FingerResult.Miss)]
+    [InlineData("auth required pam_permit.so", FingerResult.Nothing)]
+    [InlineData("auth required pam_debug.so auth=authinfo_unavail", FingerResult.Nothing)]
+    [InlineData("auth required pam_reika_not_there.so", FingerResult.Nothing)]
+    [InlineData("auth required pam_unix.so", FingerResult.Nothing)]
+    [InlineData("", FingerResult.Nothing)]
+    [InlineData(null, FingerResult.Nothing)]
+    public void AFingerFailsClosed(string? service, object expected)
+    {
+        Assert.SkipUnless(File.Exists("/usr/lib/security/pam_debug.so") && File.Exists("/usr/lib/libpam.so.0"), "No libpam or pam_debug.");
+        var folder = Directory.CreateTempSubdirectory("reika-lock-pam-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "other"), "auth required pam_permit.so\n");
+            if (service is not null)
+                File.WriteAllText(Path.Combine(folder, PamFingerReader.Service), service + "\n");
+            var (result, _) = new PamFingerReader(null, folder).Check(Account.Current().Login, _ => { });
+            Assert.Equal(expected, result);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The file that ships: every line has to agree, and the last one is the
+    /// reader. Without pam_fprintd installed, or without a reader, it refuses.
+    /// </summary>
+    [Fact]
+    public void TheShippedFingerServiceNeedsTheReader()
+    {
+        var lines = File.ReadAllLines(Path.Combine(LockRun.Repository, "packaging/pam", PamFingerReader.Service))
+            .Where(l => l.Length > 0 && l[0] != '#').ToArray();
+        Assert.All(lines, l => Assert.Matches("^auth +(requisite|required) +pam_[a-z]+[.]so", l));
+        Assert.Contains("pam_fprintd.so max-tries=1", lines[^1], StringComparison.Ordinal);
+        Assert.StartsWith("auth required", lines[^1], StringComparison.Ordinal);
+    }
 }
