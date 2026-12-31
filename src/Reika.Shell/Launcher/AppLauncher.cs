@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Reika.Shell.Power;
 using Reika.UI;
 using System.Globalization;
 using Avalonia;
@@ -31,6 +32,7 @@ sealed class AppLauncher : UserControl
     public const double FrameWidth = 640, FrameHeight = 460;
 
     readonly LauncherWindow _window;
+    readonly Account _account = Account.Current();
     readonly TextBox _search;
     readonly TextBlock _greeting = new() { FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold };
     readonly TextBlock _label = new() { Classes = { "label" } };
@@ -123,19 +125,8 @@ sealed class AppLauncher : UserControl
 
     Control Side()
     {
-        var (full, _) = Who();
-        var initial = new TextBlock
-        {
-            Text = full.Length > 0 ? char.ToUpper(full[0], CultureInfo.CurrentCulture).ToString() : "?",
-            FontSize = 14,
-            FontWeight = FontWeight.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        initial.Res(TextBlock.ForegroundProperty, Ui.Brush("magenta"));
-        var avatar = new ChamferBorder { Width = 32, Height = 32, EdgeThickness = 1, Child = initial };
-        avatar.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300"));
-        avatar.Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("magenta"));
+        var avatar = new Avatar(32, 14, _account.Name);
+        avatar.ShowUser(_account.Login);
         var host = new TextBlock { Text = Environment.MachineName, FontSize = 11, LineHeight = 14, Classes = { "mono", "muted" } };
         // The account's and the machine's names.
         var user = new StackPanel
@@ -149,7 +140,7 @@ sealed class AppLauncher : UserControl
                 new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center,
-                    Children = { new TextBlock { Text = full, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 116 }, host },
+                    Children = { new TextBlock { Text = _account.Name, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 116 }, host },
                 },
             },
         }.AsData();
@@ -271,7 +262,8 @@ sealed class AppLauncher : UserControl
 
     void Greet(CultureInfo culture)
     {
-        var (_, first) = Who();
+        // The first part of the name.
+        var first = _account.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? _account.Login;
         const string Mark = "\u0001";
         var hour = ClockButton.Now().Hour;
         var text = hour is >= 5 and < 12 ? Strings.ShellLauncherMorning(Mark)
@@ -460,34 +452,5 @@ sealed class AppLauncher : UserControl
         _search.Text = (_search.Text ?? "") + e.Text;
         _search.CaretIndex = _search.Text.Length;
         e.Handled = true;
-    }
-
-    static (string Full, string First)? _who;
-
-    /// <summary>The user's name from the account (its first part for the greeting), else the login name.</summary>
-    static (string Full, string First) Who()
-    {
-        if (_who is { } known)
-            return known;
-        var login = Environment.UserName;
-        var result = (login, login);
-        try
-        {
-            foreach (var line in File.ReadLines("/etc/passwd"))
-            {
-                var parts = line.Split(':');
-                if (parts.Length < 5 || parts[0] != login)
-                    continue;
-                var full = parts[4].Split(',')[0].Trim();
-                if (full.Length > 0)
-                    result = (full, full.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
-                break;
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-        }
-        _who = result;
-        return result;
     }
 }

@@ -89,8 +89,4 @@ sealed record Account(string Login, string Name)
         var name = gecos.Split(',')[0].Trim();
         return name.Length > 0 ? name : login;
     }
-
-    /// <summary>The avatar's letter.</summary>
-    public string Initial => Name.Length == 0 ? "?" : char.IsSurrogate(Name[0]) && Name.Length > 1
-        ? Name[..2] : Name[..1].ToUpperInvariant();
 }

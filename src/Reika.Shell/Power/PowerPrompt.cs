@@ -90,23 +90,8 @@ sealed class PowerPrompt : Panel
         AutomationProperties.SetName(this, Strings.PowerPrompt);
 
         // Who is signed in.
-        var avatar = new ChamferBorder
-        {
-            Width = 52,
-            Height = 52,
-            Corners = ChamferCorners.Diagonal,
-            Chamfer = 8,
-            EdgeThickness = 1,
-            Child = new TextBlock
-            {
-                Text = options.Account.Initial,
-                FontSize = 22,
-                LineHeight = 28,
-                FontWeight = FontWeight.Bold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("magenta")),
-        }.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300")).Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("magenta"));
+        var avatar = new Avatar(52, 22, options.Account.Name) { Corners = ChamferCorners.Diagonal, Chamfer = 8 };
+        avatar.ShowUser(options.Account.Login);
         var since = options.Facts.Since is { } start
             ? Strings.PowerSince(start.ToLocalTime().ToString(options.Clock24 ? Strings.PowerTime24 : Strings.PowerTime12, L.Culture), options.Host)
             : Strings.PowerSinceHost(options.Host);

@@ -117,23 +117,8 @@ sealed class LockView : Panel
         _go.Click += (_, _) => Field.RaiseSubmit();
         var field = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _go, Field } };
         DockPanel.SetDock(_go, Dock.Right);
-        var avatar = new ChamferBorder
-        {
-            Width = 72,
-            Height = 72,
-            Corners = ChamferCorners.Diagonal,
-            Chamfer = 10,
-            EdgeThickness = 1,
-            Child = new TextBlock
-            {
-                Text = model.Account.Initial,
-                FontSize = 30,
-                LineHeight = 36,
-                FontWeight = FontWeight.Bold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            }.AsData().Res(TextBlock.ForegroundProperty, Ui.Brush("magenta")),
-        }.Res(ChamferBorder.BackgroundProperty, Ui.Brush("surface-300")).Res(ChamferBorder.EdgeBrushProperty, Ui.Brush("magenta"));
+        var avatar = new Avatar(72, 30, model.Account.Name) { Corners = ChamferCorners.Diagonal, Chamfer = 10 };
+        avatar.ShowUser(model.Account.Login);
         _auth = new ChamferBorder
         {
             Name = "LockAuth",

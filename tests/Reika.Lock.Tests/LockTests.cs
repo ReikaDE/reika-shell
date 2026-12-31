@@ -232,6 +232,52 @@ public sealed class LockTests
     /// Three wrong passwords make a wait in which nothing is checked; an
     /// error from PAM is shown and counts as no try.
     /// </summary>
+    /// <summary>The user's picture is in place of the letter, and a file that is none changes nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheUsersPictureIsShown(bool good)
+    {
+        Assert.SkipWhen(LockRun.SkipReason is not null, LockRun.SkipReason ?? "");
+        var folder = Directory.CreateTempSubdirectory("reika-lock-picture-");
+        try
+        {
+            var picture = Path.Combine(folder.FullName, "picture");
+            // Wide, with other sides: only the middle is shown.
+            using var bitmap = new SkiaSharp.SKBitmap(300, 100);
+            bitmap.Erase(SkiaSharp.SKColors.Red);
+            bitmap.Erase(new SkiaSharp.SKColor(0, 200, 0), SkiaSharp.SKRectI.Create(100, 0, 100, 100));
+            using (var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100))
+                await File.WriteAllBytesAsync(picture, good ? png.ToArray() : [1, 2, 3], TestContext.Current.CancellationToken);
+            var shot = Path.Combine(folder.FullName, "shot.png");
+            using var run = await LockRun.StartAsync($"""
+                wait 1500
+                {LockRun.LockKeys}
+                wait 8000
+                screenshot {shot}
+                wait 1500
+                {LockRun.Type(Password)}
+                key return tap
+                wait 120000
+                """, picture: picture);
+            await run.WaitForComp("session unlocked");
+            using var seen = SkiaSharp.SKBitmap.Decode(shot);
+            var (green, red) = (0, 0);
+            foreach (var pixel in seen.Pixels)
+            {
+                green += pixel is { Red: < 10, Green: > 190 and < 210, Blue: < 10 } ? 1 : 0;
+                red += pixel is { Red: > 245, Green: < 10, Blue: < 10 } ? 1 : 0;
+            }
+            // 70 by 70 pixels, less two cut corners.
+            Assert.InRange(green, good ? 4600 : 0, good ? 4900 : 0);
+            Assert.InRange(red, 0, 0);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ThreeWrongPasswordsMakeAWait()
     {
