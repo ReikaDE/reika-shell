@@ -50,12 +50,15 @@ public sealed class LauncherSelectionTests
                     key meta
                     wait 1500
                     screenshot {Shot("first")}
+                    wait 500
                     move 372 472
                     wait 300
                     screenshot {Shot("pointed")}
+                    wait 500
                     key down
                     wait 300
                     screenshot {Shot("arrow")}
+                    wait 500
                     move 374 474
                     wait 300
                     key enter

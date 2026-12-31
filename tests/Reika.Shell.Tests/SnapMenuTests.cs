@@ -116,11 +116,13 @@ public sealed class SnapMenuTests
             wait 500
             {Open}
             screenshot SHOT/first.png
+            wait 500
             key right
             key right
             key down
             wait 300
             screenshot SHOT/moved.png
+            wait 500
             key enter
             wait 1000
             """, shot =>
@@ -152,12 +154,15 @@ public sealed class SnapMenuTests
             move 760 420
             {Open}
             screenshot SHOT/first.png
+            wait 500
             move 758 418
             wait 300
             screenshot SHOT/pointed.png
+            wait 500
             key left
             wait 300
             screenshot SHOT/arrow.png
+            wait 500
             key enter
             wait 1000
             """, shot =>

@@ -50,6 +50,7 @@ public sealed class NetworkTests
             click {Button(Language)} {Y}
             wait 1500
             screenshot SHOTS/network-list.png
+            wait 500
             click 1000 543
             wait 800
             {Keys("30", 8)}
@@ -60,6 +61,7 @@ public sealed class NetworkTests
             key enter
             wait 2000
             screenshot SHOTS/network-joined.png
+            wait 500
             key esc
             wait 60000
             """);
@@ -85,6 +87,7 @@ public sealed class NetworkTests
             wait 1500
             {Keys("tab", 3)}
             screenshot SHOTS/network-focus.png
+            wait 500
             key enter
             wait 600
             key 47
@@ -93,6 +96,7 @@ public sealed class NetworkTests
             wait 300
             {Keys("48", 8)}
             screenshot SHOTS/network-hidden.png
+            wait 500
             key enter
             wait 60000
             """);
@@ -112,6 +116,7 @@ public sealed class NetworkTests
             key tab
             wait 200
             screenshot SHOTS/network-gear.png
+            wait 500
             key enter
             wait 60000
             """);
@@ -201,12 +206,14 @@ public sealed class NetworkTests
             key enter
             wait 2000
             screenshot SHOTS/text-{language}-2.png
+            wait 500
             key esc
             wait 300
             {Keys("down", 4)}
             key enter
             wait 1000
             screenshot SHOTS/text-{language}-3.png
+            wait 500
             key esc
             wait 300
             key esc
@@ -217,12 +224,14 @@ public sealed class NetworkTests
             key enter
             wait 1000
             screenshot SHOTS/text-{language}-4.png
+            wait 500
             key esc
             wait 300
             key tab
             key enter
             wait 1500
             screenshot SHOTS/text-{language}-5.png
+            wait 500
             key esc
             wait 60000
             """, manager =>

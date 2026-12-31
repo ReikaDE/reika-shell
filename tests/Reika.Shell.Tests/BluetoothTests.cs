@@ -61,14 +61,17 @@ public sealed class BluetoothTests
             key enter
             wait 500
             screenshot SHOTS/bt-open.png
+            wait 500
             key tab
             key enter
             wait 800
             screenshot SHOTS/bt-compare.png
+            wait 500
             key tab
             key enter
             wait 1200
             screenshot SHOTS/bt-paired.png
+            wait 500
             key esc
             wait 60000
             """);
@@ -93,6 +96,7 @@ public sealed class BluetoothTests
             key enter
             wait 1000
             screenshot SHOTS/bt-type.png
+            wait 500
             key esc
             wait 700
             screenshot SHOTS/bt-waits.png
@@ -134,10 +138,12 @@ public sealed class BluetoothTests
             key enter
             wait 600
             screenshot SHOTS/bt-visible.png
+            wait 500
             key tab
             key enter
             wait 300
             screenshot SHOTS/bt-connected-open.png
+            wait 500
             key tab
             key enter
             wait 1000
@@ -183,6 +189,7 @@ public sealed class BluetoothTests
             {OpenIt(Language)}
             wait 2500
             screenshot SHOTS/bt-asked.png
+            wait 500
             key esc
             wait 60000
             """);
@@ -228,6 +235,7 @@ public sealed class BluetoothTests
             key enter
             wait 800
             screenshot SHOTS/bt-text-{language}-2.png
+            wait 500
             key tab
             key enter
             wait 1000
@@ -253,6 +261,7 @@ public sealed class BluetoothTests
             key enter
             wait 1000
             screenshot SHOTS/bt-text-{language}-5.png
+            wait 500
             key esc
             wait 1000
             click {Button(language)} {Y}
@@ -261,6 +270,7 @@ public sealed class BluetoothTests
             key enter
             wait 1000
             screenshot SHOTS/bt-text-{language}-6.png
+            wait 500
             key esc
             wait 60000
             """, bluez =>
@@ -289,6 +299,7 @@ public sealed class BluetoothTests
             key tab
             wait 200
             screenshot SHOTS/bt-gear.png
+            wait 500
             key enter
             wait 60000
             """);

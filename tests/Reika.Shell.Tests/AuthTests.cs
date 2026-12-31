@@ -73,10 +73,12 @@ public sealed class AuthTests
                 script: $"""
                     wait 10000
                     screenshot {Path.Combine(shots, "auth.png")}
+                    wait 500
                     key 45
                     key enter
                     wait 1500
                     screenshot {Path.Combine(shots, "auth-wrong.png")}
+                    wait 500
                     key 45
                     key esc
                     key 24
@@ -247,6 +249,7 @@ public sealed class AuthTests
                     screenshot {Path.Combine(shots, "auth-finger.png")}
                     wait 9000
                     screenshot {Path.Combine(shots, "auth-finger-wrong.png")}
+                    wait 500
                     key 24
                     key 37
                     key enter

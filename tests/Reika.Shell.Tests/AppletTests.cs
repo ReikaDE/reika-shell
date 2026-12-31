@@ -73,11 +73,13 @@ public sealed class AppletTests
                     click {Volume} {Y}
                     wait 1500
                     screenshot {Path.Combine(shots, "volume.png")}
+                    wait 500
                     key esc
                     wait 800
                     click {Battery} {Y}
                     wait 1500
                     screenshot {Path.Combine(shots, "power.png")}
+                    wait 500
                     key esc
                     wait 800
                     middle-click {Volume} {Y}
@@ -85,22 +87,26 @@ public sealed class AppletTests
                     click {Volume} {Y}
                     wait 1500
                     screenshot {Path.Combine(shots, "volume-link.png")}
+                    wait 500
                     click {SoundLink} {LinkY}
                     wait 1500
                     click {Battery} {Y}
                     wait 1500
                     screenshot {Path.Combine(shots, "power-link.png")}
+                    wait 500
                     click {PowerLink} {LinkY}
                     wait 1500
                     right-click 640 {Y}
                     wait 1000
                     screenshot {Path.Combine(shots, "panel-menu.png")}
+                    wait 500
                     key down
                     key return
                     wait 1000
                     right-click 900 300
                     wait 1000
                     screenshot {Path.Combine(shots, "desktop-menu.png")}
+                    wait 500
                     key down
                     key return
                     wait 1000

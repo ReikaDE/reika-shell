@@ -168,12 +168,15 @@ public sealed class OverviewTests
                     {Open}
                     wait 1500
                     screenshot {Shot("selected-first")}
+                    wait 500
                     move 514 302
                     wait 300
                     screenshot {Shot("selected-pointed")}
+                    wait 500
                     key right
                     wait 300
                     screenshot {Shot("selected-arrow")}
+                    wait 500
                     move 516 304
                     wait 300
                     key enter
@@ -415,6 +418,7 @@ public sealed class OverviewTests
                     {Open}
                     wait 1500
                     screenshot {Shot("panel")}
+                    wait 500
                     key meta
                     wait 1500
                     key meta

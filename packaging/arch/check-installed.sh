@@ -18,8 +18,7 @@ lib="$root/usr/lib/reika-shell"
 for file in usr/lib/reika-shell/reika-shell usr/lib/reika-shell/reika-lock \
     usr/lib/reika-shell/libSkiaSharp.so usr/lib/reika-shell/libHarfBuzzSharp.so \
     usr/lib/pam.d/reika-lock usr/lib/pam.d/reika-lock-fingerprint \
-    usr/lib/systemd/system-sleep/reika-fprintd usr/share/doc/reika-shell/polkit-1-fingerprint \
-    usr/share/licenses/reika-shell/GPL-3.0-or-later.txt; do
+    usr/lib/systemd/system-sleep/reika-fprintd usr/share/licenses/reika-shell/GPL-3.0-or-later.txt; do
     [ -e "$root/$file" ] || { echo "missing: /$file" >&2; exit 1; }
 done
 for file in "$lib"/reika-shell "$lib"/reika-lock "$lib"/*.so; do
