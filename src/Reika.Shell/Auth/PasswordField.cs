@@ -16,7 +16,7 @@ namespace Reika.Shell.Auth;
 /// typed stays in a pinned buffer of its own, never in a string or a
 /// TextBox's undo history, and is wiped when it is taken or cleared. It
 /// shows one dot per character. Enter submits; Escape, Ctrl+U, and
-/// Ctrl+Backspace clear. A key pressed with Ctrl, Alt, or Meta types nothing:
+/// Ctrl+Backspace clear; Escape in an empty field is left to what is around. A key pressed with Ctrl, Alt, or Meta types nothing:
 /// it is a shortcut, not a part of the password. The field also guesses Caps
 /// Lock from the letters typed (the toolkit does not tell its state).
 /// </summary>
@@ -148,7 +148,8 @@ sealed class PasswordField : Control
                 e.Handled = true;
                 Submitted?.Invoke(this, EventArgs.Empty);
                 return;
-            case Key.Escape:
+            // With nothing to clear, it is the prompt's: it cancels.
+            case Key.Escape when _length > 0:
             case Key.U when ctrl:
             case Key.Back when ctrl:
                 e.Handled = true;

@@ -61,7 +61,8 @@ public sealed class AuthTests
         {
             using var helper = new HelperStandIn(Path.Combine(folder, "helper.socket"), "ok");
             var shots = Environment.GetEnvironmentVariable("REIKA_SHOTS") is { Length: > 0 } keep ? keep : folder;
-            // Keys by evdev code: x 45, o 24, k 37.
+            // Keys by evdev code: x 45, o 24, k 37. Escape clears the field, and
+            // in the empty one, at the end, cancels.
             using var comp = await HeadlessCompositor.StartAsync(program!, outputs: ["1280x800", "1024x768"],
                 settings: $"""
                     version = 1
@@ -76,6 +77,8 @@ public sealed class AuthTests
                     key enter
                     wait 1500
                     screenshot {Path.Combine(shots, "auth-wrong.png")}
+                    key 45
+                    key esc
                     key 24
                     key 37
                     key enter
@@ -90,6 +93,8 @@ public sealed class AuthTests
                     key enter
                     wait 400
                     screenshot {Path.Combine(shots, "auth-failed.png")}
+                    wait 6000
+                    key esc
                     wait 60000
                     """);
             var output = new List<string>();
@@ -137,6 +142,12 @@ public sealed class AuthTests
                 var canceled = await Assert.ThrowsAsync<DBusErrorReplyException>(() => third);
                 Assert.Equal(PolkitAgent.CancelledError, canceled.ErrorName);
                 await WaitFor(output, shell, l => l == "auth: closed (polkit canceled it)");
+
+                // Escape in the empty field cancels.
+                var fourth = await Assert.ThrowsAsync<DBusErrorReplyException>(() => Begin(standIns, authority.Agent!, "cookie-4"));
+                Assert.Equal(PolkitAgent.CancelledError, fourth.ErrorName);
+                await WaitFor(output, shell, l => l == "auth: closed (canceled)");
+                Assert.Equal(5, helper.Seen.Count);
 
                 lock (output)
                 {
