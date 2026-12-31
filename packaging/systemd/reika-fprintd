@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 ReikaDE contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Run by systemd-sleep as root ("pre" or "post", and the kind of sleep),
+# before the session goes on. A program that waits for a finger when the
+# computer goes to sleep, as the lock screen does, leaves the reader open
+# inside fprintd: nothing can use it until fprintd starts again ("The device
+# has already been opened"). So fprintd starts again after each sleep, if it
+# ran. A stuck one does not hold up waking for more than 3 seconds.
+if [ "$1" = post ]; then
+    timeout 3 systemctl try-restart fprintd.service
+fi
+exit 0

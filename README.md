@@ -53,7 +53,9 @@ With `fprintd` and a finger added in Settings > Users, that finger
 unlocks too, through a PAM service of its own (`reika-lock-fingerprint`),
 and the password never waits for the reader. After five wrong fingers only
 the password works until the next lock, and a minute after the last key or
-pointer movement the reader rests.
+pointer movement the reader rests. fprintd loses a reader that is in use
+when the computer goes to sleep, so a script for systemd-sleep
+(`packaging/systemd/reika-fprintd`) starts it again after waking.
 The password panel is on the screen under the pointer; the other screens
 show the clock. It shows what is playing (MPRIS) and how many
 notifications came, never what they say.

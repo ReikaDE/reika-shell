@@ -169,4 +169,40 @@ public sealed class BusTests
         await run.WaitForLock("media: nothing playing");
         Assert.True(File.Exists(Path.Combine(run.Folder, "media.png")));
     }
+
+    /// <summary>
+    /// The lock asks fprintd whether there is anything to wait for, and does
+    /// not stay connected: fprintd runs as long as one who asked is there.
+    /// </summary>
+    [Fact]
+    public async Task AskingForFingersLeavesNoConnection()
+    {
+        Assert.SkipWhen(PrivateBus.Daemon is null, "No dbus-daemon.");
+        await using var bus = await PrivateBus.StartAsync();
+        using var connection = new DBusConnection(bus.Address);
+        await connection.ConnectAsync();
+        var standIn = new FingerprintStandIn(connection) { Statuses = [] };
+        connection.AddMethodHandler(standIn);
+        await connection.RequestNameAsync(FingerprintStandIn.Name);
+        var reader = new PamFingerReader(bus.Address);
+
+        // A reader, and no finger yet.
+        Assert.False(await reader.KnowsAsync());
+        await using (var service = new Reika.Services.Fingerprints.FingerprintService(bus.Address))
+        {
+            await service.StartAsync();
+            var adding = service.EnrollAsync(Reika.Services.Fingerprints.Finger.RightIndex, _ => { }, TestContext.Current.CancellationToken);
+            while (!standIn.Running)
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            standIn.Say("enroll-completed");
+            await adding;
+        }
+        Assert.True(await reader.KnowsAsync());
+
+        for (var i = 0; i < 200 && await Connections() > 1; i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.Equal(1, await Connections());
+
+        async Task<int> Connections() => (await connection.ListServicesAsync()).Count(n => n.StartsWith(':'));
+    }
 }

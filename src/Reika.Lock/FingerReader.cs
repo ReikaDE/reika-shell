@@ -43,33 +43,21 @@ sealed class PamFingerReader(string? systemBus, string? confDir = null) : IFinge
     public const string Service = "reika-lock-fingerprint";
 
     readonly PamAuthenticator _pam = new(confDir, Service);
-    FingerprintService? _known;
     string? _lastDiagnostic;
 
     public async Task<bool> KnowsAsync()
     {
-        if (_known is null)
+        // Not kept: fprintd runs as long as anybody who asked it something is
+        // connected, and one that is stuck helps itself only by ending.
+        await using var known = new FingerprintService(systemBus, SynchronizationContext.Current);
+        // The same again and again while someone is here is no news.
+        known.Diagnostic += (_, what) =>
         {
-            var known = new FingerprintService(systemBus, SynchronizationContext.Current);
-            // The same again and again while someone is here is no news.
-            known.Diagnostic += (_, what) =>
-            {
-                if (what != _lastDiagnostic)
-                    Log.Write($"finger: {what}");
-                _lastDiagnostic = what;
-            };
-            if (!await known.StartAsync())
-            {
-                await known.DisposeAsync();
-                return false;
-            }
-            _known = known;
-        }
-        else
-        {
-            await _known.ReadAsync();
-        }
-        return _known.State is { HasReader: true, Fingers.Count: > 0 };
+            if (what != _lastDiagnostic)
+                Log.Write($"finger: {what}");
+            _lastDiagnostic = what;
+        };
+        return await known.StartAsync() && known.State is { HasReader: true, Fingers.Count: > 0 };
     }
 
     public (FingerResult, string?) Check(string user, Action<bool> heard)
