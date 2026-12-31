@@ -27,15 +27,6 @@ lock-wrong-faillock-forever = パスワードが違います。あと { $left } 
 lock-locked-out = 間違ったパスワードが多すぎるため、アカウントがロックされています。{ $minutes } 分後にもう一度お試しください。
 lock-locked-out-forever = 間違ったパスワードが多すぎるため、管理者が解除するまでアカウントがロックされています（faillock --reset）。
 
-## The fingerprint reader
-
-lock-finger-ready = 指紋センサーでも解除できます
-lock-finger-again = 指紋を読み取れません。もう一度お試しください。
-lock-finger-wrong = 指紋が一致しません。あと { $left } 回試せます。
-lock-finger-off = 指紋が一致しません。パスワードをお使いください。
-lock-finger-resting = 指紋センサーを使うには、いずれかのキーを押してください
-lock-finger-unavailable = 指紋センサーは現在使用できません
-
 ## The other screens
 
 lock-hint-title = ロック中

@@ -39,7 +39,8 @@ aot:
 # $DESTDIR$PREFIX/lib/reika-shell (the path the compositor's allow list
 # names), and the lock's PAM services into $DESTDIR/usr/lib/pam.d (PAM's
 # own folder for packages; one in /etc/pam.d wins over it), and the script
-# that starts fprintd again after sleep.
+# that starts fprintd again after sleep. The PAM file for a finger in the
+# password prompt is only an example, in share/doc.
 install: aot
     @just destdir="{{destdir}}" prefix="{{prefix}}" install-built
 
@@ -51,3 +52,4 @@ install-built:
     install -Dm644 packaging/pam/reika-lock "{{destdir}}/usr/lib/pam.d/reika-lock"
     install -Dm644 packaging/pam/reika-lock-fingerprint "{{destdir}}/usr/lib/pam.d/reika-lock-fingerprint"
     install -Dm755 packaging/systemd/reika-fprintd "{{destdir}}/usr/lib/systemd/system-sleep/reika-fprintd"
+    install -Dm644 packaging/pam/polkit-1-fingerprint "{{destdir}}{{prefix}}/share/doc/reika-shell/polkit-1-fingerprint"

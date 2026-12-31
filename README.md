@@ -56,8 +56,18 @@ the password works until the next lock, and a minute after the last key or
 pointer movement the reader rests. fprintd loses a reader that is in use
 when the computer goes to sleep, so a script for systemd-sleep
 (`packaging/systemd/reika-fprintd`) starts it again after waking.
-The password panel is on the screen under the pointer; the other screens
-show the clock. It shows what is playing (MPRIS) and how many
+
+In the password prompt (polkit), your finger works beside the password
+too once polkit's PAM service asks for it. No package changes that; to
+turn it on, look at the file and copy it:
+
+    sudo cp /usr/share/doc/reika-shell/polkit-1-fingerprint /etc/pam.d/polkit-1
+
+`sudo rm /etc/pam.d/polkit-1` turns it off again. `sudo` in a terminal has
+a PAM service of its own and is not touched by this.
+
+The lock's password panel is on the screen under the pointer; the other
+screens show the clock. It shows what is playing (MPRIS) and how many
 notifications came, never what they say.
 
 The shell exports the theme to other toolkits: when it starts and when

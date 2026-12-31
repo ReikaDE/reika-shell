@@ -22,12 +22,19 @@
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/Account.cs" Link="Shared/Account.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/PowerPrompt.cs" Link="Shared/PowerPrompt.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/KeyCap.cs" Link="Shared/KeyCap.cs" />
+    <!-- A finger beside the password, as in the shell's prompt. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Auth/FingerReader.cs" Link="Shared/FingerReader.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Auth/FingerUnlock.cs" Link="Shared/FingerUnlock.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Auth/FingerLine.cs" Link="Shared/FingerLine.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/Logins.cs" Link="Shared/Logins.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Power/PowerActions.cs" Link="Shared/PowerActions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../Reika.Shell/Auth/PasswordField.cs" Link="Shared/PasswordField.cs" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Reika.Shell/i18n/**/power.ftl" LogicalName="i18n/%(RecursiveDir)%(Filename)%(Extension)" Link="Shared/i18n/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Reika.Shell/i18n/**/finger.ftl" LogicalName="i18n/%(RecursiveDir)%(Filename)%(Extension)" Link="Shared/i18n/%(RecursiveDir)%(Filename)%(Extension)" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)../Reika.Shell/i18n/**/power.ftl" Link="Shared/i18n/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)../Reika.Shell/i18n/**/finger.ftl" Link="Shared/i18n/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The shell's files name the shell's helpers and texts. -->
+    <Using Include="Reika.Lock" />
     <Using Include="Reika.Shell" />
     <Using Include="Reika.Shell.Desktop" />
     <Using Include="Reika.Shell.Power" />

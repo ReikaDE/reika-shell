@@ -1,0 +1,25 @@
+#%PAM-1.0
+# SPDX-FileCopyrightText: 2026 ReikaDE contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# polkit's password prompts with a finger beside the password. Not used
+# until you copy it (polkit's own file is /usr/lib/pam.d/polkit-1):
+#
+#   sudo cp /usr/share/doc/reika-shell/polkit-1-fingerprint /etc/pam.d/polkit-1
+#
+# To undo it: sudo rm /etc/pam.d/polkit-1
+#
+# After too many wrong passwords, no finger is asked for either.
+#
+# The pam_exec line only asks for the password, for the lines after it. It
+# has to stay right below pam_fprintd: Reika's prompt drops the connections
+# that waited for a finger, and without this line pam_faillock would count
+# each as a wrong password. Without it the prompt uses no finger.
+
+auth       requisite    pam_faillock.so preauth silent
+auth       sufficient   pam_fprintd.so max-tries=1 timeout=10
+auth       requisite    pam_exec.so expose_authtok quiet /usr/bin/true
+auth       include      system-auth
+account    include      system-auth
+password   include      system-auth
+session    include      system-auth

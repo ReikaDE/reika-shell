@@ -48,9 +48,7 @@ sealed class LockView : Panel
     readonly ChamferBorder _auth;
     readonly TranslateTransform _shake = new();
     readonly TextBlock _status = new() { FontSize = 12, LineHeight = 16, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MinHeight = 16 };
-    readonly StackPanel _finger;
-    readonly Icon _fingerIcon = new() { Glyph = "fingerprint", Size = 16, VerticalAlignment = VerticalAlignment.Top };
-    readonly TextBlock _fingerText = new() { FontSize = 12, LineHeight = 16, MaxWidth = 268, TextWrapping = TextWrapping.Wrap };
+    readonly FingerLine _finger = new(268) { Name = "LockFinger", HorizontalAlignment = HorizontalAlignment.Center };
     readonly Button _go;
     readonly Button _hint;
     readonly TextBlock _notifications = new() { Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
@@ -121,15 +119,6 @@ sealed class LockView : Panel
         _go.Click += (_, _) => Field.RaiseSubmit();
         var field = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _go, Field } };
         DockPanel.SetDock(_go, Dock.Right);
-        _finger = new StackPanel
-        {
-            Name = "LockFinger",
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Spacing = 8,
-            IsVisible = false,
-            Children = { _fingerIcon, _fingerText },
-        };
         var avatar = new Avatar(72, 30, model.Account.Name) { Corners = ChamferCorners.Diagonal, Chamfer = 10 };
         avatar.ShowUser(model.Account.Login);
         _auth = new ChamferBorder
@@ -317,29 +306,7 @@ sealed class LockView : Panel
     }
 
     /// <summary>The line of the fingerprint reader, below the password's own.</summary>
-    public void SetFinger(FingerState state, int left)
-    {
-        _finger.IsVisible = state != FingerState.None;
-        _fingerText.Text = state switch
-        {
-            FingerState.None => "",
-            FingerState.Again => Strings.LockFingerAgain,
-            FingerState.Missed => Strings.LockFingerWrong(left),
-            FingerState.Resting => Strings.LockFingerResting,
-            FingerState.Unavailable => Strings.LockFingerUnavailable,
-            FingerState.Off => Strings.LockFingerOff,
-            _ => Strings.LockFingerReady,
-        };
-        var wrong = state is FingerState.Missed or FingerState.Off;
-        _fingerText.Res(TextBlock.ForegroundProperty, Ui.Brush(wrong ? "danger" : state == FingerState.Again ? "amber" : "ink-muted"));
-        _fingerIcon.Res(Icon.ForegroundProperty, Ui.Brush(wrong ? "danger" : state switch
-        {
-            FingerState.Ready => "cyan",
-            FingerState.Again => "amber",
-            _ => "ink-muted",
-        }));
-        AutomationProperties.SetLiveSetting(_fingerText, wrong ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
-    }
+    public void SetFinger(FingerState state, int left) => _finger.Show(state, left);
 
     /// <summary>The design's short shake of a wrong password.</summary>
     public void Shake()

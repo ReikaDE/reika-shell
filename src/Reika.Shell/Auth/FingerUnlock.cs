@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 ReikaDE contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-namespace Reika.Lock;
+namespace Reika.Shell.Auth;
 
-/// <summary>What the lock shows of the fingerprint reader.</summary>
+/// <summary>What the lock screen and the password prompt show of the fingerprint reader.</summary>
 enum FingerState
 {
     /// <summary>Nothing: no reader, no finger known, or it has not been ready yet.</summary>
@@ -18,12 +18,13 @@ enum FingerState
     Resting,
     /// <summary>It was ready before, and cannot be used now.</summary>
     Unavailable,
-    /// <summary>Too many wrong fingers: only the password until the next lock.</summary>
+    /// <summary>Too many wrong fingers: only the password from now on.</summary>
     Off,
 }
 
 /// <summary>
-/// Unlocking with a finger, beside the password, which never waits for it.
+/// A finger beside the password, which never waits for it: on the lock
+/// screen, and in the prompt for polkit's requests.
 /// The reader works only while someone is here (<see cref="Here"/>), as
 /// libfprint stops many readers after three minutes for their heat. After
 /// <see cref="Allowed"/> wrong fingers it stays off. What goes wrong with
@@ -53,7 +54,7 @@ sealed class FingerUnlock(IFingerReader reader, string user, Func<bool> mayUnloc
 
     public event EventHandler? Changed;
 
-    /// <summary>A finger of the user: unlock.</summary>
+    /// <summary>A finger of the user.</summary>
     public event EventHandler? Matched;
 
     static TaskCompletionSource New() => new(TaskCreationOptions.RunContinuationsAsynchronously);

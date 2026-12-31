@@ -47,20 +47,6 @@ lock-wrong-faillock-forever = Wrong password. { $left ->
 lock-locked-out = Too many wrong passwords: the account is locked. Try again in { $minutes } min.
 lock-locked-out-forever = Too many wrong passwords: the account is locked until an administrator unlocks it (faillock --reset).
 
-## The fingerprint reader, below the password: either one unlocks
-
-lock-finger-ready = Or use the fingerprint reader
-lock-finger-again = Finger not read. Try again.
-# $left: wrong fingers before only the password unlocks.
-lock-finger-wrong = Finger not recognized. { $left ->
-        [one] One try left.
-       *[other] { $left } tries left.
-    }
-lock-finger-off = Too many wrong fingers. Use your password.
-# The reader is off, as nobody has been here for a while.
-lock-finger-resting = Press any key to use the fingerprint reader
-lock-finger-unavailable = The fingerprint reader cannot be used now
-
 ## The other screens: the password panel is on the screen with the pointer.
 
 lock-hint-title = Locked

@@ -178,6 +178,175 @@ public sealed class AuthTests
         }
     }
 
+    /// <summary>polkit's PAM service: a finger only with the line that keeps a dropped prompt from counting as a wrong password.</summary>
+    [Fact]
+    public void AFingerNeedsTheLineAfterIt()
+    {
+        const string finger = "auth sufficient pam_fprintd.so max-tries=1", gate = "auth\trequisite  pam_exec.so expose_authtok quiet /usr/bin/true", rest = "auth include system-auth";
+        Assert.Equal(PolkitFingerSetup.None, PolkitFinger.Read([rest]));
+        Assert.Equal(PolkitFingerSetup.None, PolkitFinger.Read(["# " + finger, gate, rest]));
+        Assert.Equal(PolkitFingerSetup.Unguarded, PolkitFinger.Read([finger, rest]));
+        Assert.Equal(PolkitFingerSetup.Unguarded, PolkitFinger.Read([finger, rest, gate]));
+        Assert.Equal(PolkitFingerSetup.Unguarded, PolkitFinger.Read([finger, "#" + gate, rest]));
+        Assert.Equal(PolkitFingerSetup.Unguarded, PolkitFinger.Read([finger, "auth optional pam_exec.so expose_authtok /usr/bin/true", rest]));
+        Assert.Equal(PolkitFingerSetup.Unguarded, PolkitFinger.Read([finger]));
+        Assert.Equal(PolkitFingerSetup.Ready, PolkitFinger.Read([finger, "", "# why", gate, rest]));
+        Assert.Equal(PolkitFingerSetup.None, PolkitFinger.Setup(["/nonexistent/polkit-1"]));
+        // The file that ships.
+        Assert.Equal(PolkitFingerSetup.Ready, PolkitFinger.Setup([Path.Combine(Repository, "packaging/pam/polkit-1-fingerprint")]));
+    }
+
+    static string Repository => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Shell)!, "../../../../.."));
+
+    /// <summary>
+    /// A finger beside the password: the finger alone; a wrong one, then
+    /// the password; the password while the reader waits; and a canceled
+    /// prompt. No connection is left, and none was given a wrong password.
+    /// </summary>
+    [Fact]
+    public async Task AFingerAnswersBesideThePassword()
+    {
+        var program = HeadlessCompositor.Program;
+        Assert.SkipWhen(program is null, "No reika-comp: set REIKA_COMP, or build the reika-comp checkout beside this one.");
+        Assert.SkipWhen(PrivateBus.Daemon is null, "No dbus-daemon.");
+
+        await using var bus = await PrivateBus.StartAsync();
+        using var standIns = new DBusConnection(bus.Address);
+        await standIns.ConnectAsync();
+        var authority = new AuthorityStandIn();
+        var fprintd = new FingerprintStandIn(standIns);
+        standIns.AddMethodHandler(authority);
+        standIns.AddMethodHandler(new UserStandIn());
+        standIns.AddMethodHandler(fprintd);
+        await standIns.RequestNameAsync("org.freedesktop.PolicyKit1");
+        await standIns.RequestNameAsync("org.freedesktop.login1");
+        await standIns.RequestNameAsync(FingerprintStandIn.Name);
+        await using (var service = new Reika.Services.Fingerprints.FingerprintService(bus.Address))
+        {
+            await service.StartAsync();
+            Assert.Equal(Reika.Services.Fingerprints.FingerprintResult.Done,
+                await service.EnrollAsync(Reika.Services.Fingerprints.Finger.RightIndex, _ => { }, TestContext.Current.CancellationToken));
+        }
+
+        var folder = Directory.CreateTempSubdirectory("reika-auth-").FullName;
+        try
+        {
+            using var helper = new HelperStandIn(Path.Combine(folder, "helper.socket"), "ok", finger: true);
+            var shots = Environment.GetEnvironmentVariable("REIKA_SHOTS") is { Length: > 0 } keep ? keep : folder;
+            // Waited for below: not one of an earlier run.
+            File.Delete(Path.Combine(shots, "auth-finger.png"));
+            using var comp = await HeadlessCompositor.StartAsync(program!, outputs: ["1280x800"],
+                settings: $"""
+                    version = 1
+
+                    [privileged]
+                    "{Path.GetFullPath(Shell)}" = ["windows"]
+                    """,
+                script: $"""
+                    wait 9000
+                    screenshot {Path.Combine(shots, "auth-finger.png")}
+                    wait 9000
+                    screenshot {Path.Combine(shots, "auth-finger-wrong.png")}
+                    key 24
+                    key 37
+                    key enter
+                    wait 7000
+                    key 24
+                    key 37
+                    key enter
+                    wait 7000
+                    key esc
+                    wait 60000
+                    """);
+            var output = new List<string>();
+            var language = TextTests.Language;
+            var shell = comp.Start(Shell, ["--no-tray", "--no-notifications", "--no-power-key", "--language", language,
+                    "--power-bus", bus.Address, "--polkit-helper", helper.Path,
+                    "--polkit-pam", Path.Combine(Repository, "packaging/pam/polkit-1-fingerprint")],
+                new Dictionary<string, string> { ["REIKA_TEXT_AUDIT"] = "1" });
+            void Hear(string? line)
+            {
+                if (line is not null)
+                    lock (output)
+                        output.Add(line);
+            }
+            shell.OutputDataReceived += (_, e) => Hear(e.Data);
+            shell.ErrorDataReceived += (_, e) => Hear(e.Data);
+            shell.BeginOutputReadLine();
+            shell.BeginErrorReadLine();
+            async Task Until(Func<bool> done, string what)
+            {
+                for (var i = 0; i < 300 && !done(); i++)
+                    await Task.Delay(50, TestContext.Current.CancellationToken);
+                lock (output)
+                    Assert.True(done(), $"{what}\n{string.Join('\n', output)}");
+            }
+            try
+            {
+                await WaitFor(output, shell, l => l == "auth: the polkit agent for session 1");
+                var you = Account.OfUid(Account.CurrentUid)!.Login;
+
+                // The finger alone, after the first picture.
+                var first = Begin(standIns, authority.Agent!, "cookie-1");
+                await Until(() => helper.Waits, "the reader waits");
+                await Until(() => File.Exists(Path.Combine(shots, "auth-finger.png")), "the first picture");
+                helper.Finger("right");
+                await first;
+                Assert.Empty(helper.Seen);
+
+                // A wrong one, and the next wait begins; the password then goes to
+                // the connection that asks for it, and to no new one.
+                var second = Begin(standIns, authority.Agent!, "cookie-2");
+                await Until(() => helper.Waits, "the reader waits again");
+                helper.Finger("wrong");
+                await WaitFor(output, shell, l => l == "finger: not the user's; 4 tries left");
+                await Until(() => helper.Waits && helper.Asking == 1, "one asks, one waits");
+                await second;
+                Assert.Equal([$"{you} cookie-2 ok"], helper.Seen);
+                // The dropped one still has the reader, as pam_fprintd would.
+                helper.Finger("timeout");
+                await Until(() => !helper.Waits && helper.Asking == 0, "nothing is left");
+
+                // The password while the reader waits.
+                var third = Begin(standIns, authority.Agent!, "cookie-3");
+                await Until(() => helper.Waits, "the reader waits a third time");
+                await third;
+                Assert.Equal($"{you} cookie-3 ok", helper.Seen[^1]);
+                helper.Finger("timeout");
+                await Until(() => !helper.Waits && helper.Asking == 0, "nothing is left");
+
+                // Canceled after the reader's time ran out: nobody is told a password.
+                var fourth = Begin(standIns, authority.Agent!, "cookie-4");
+                await Until(() => helper.Waits, "the reader waits a fourth time");
+                helper.Finger("timeout");
+                await Assert.ThrowsAsync<DBusErrorReplyException>(() => fourth);
+                if (helper.Waits)
+                    helper.Finger("timeout");
+                await Until(() => !helper.Waits && helper.Asking == 0, "nothing is left");
+                Assert.Equal(2, helper.Seen.Count);
+                lock (output)
+                {
+                    var texts = output.Where(l => l.StartsWith("text: ", StringComparison.Ordinal)).ToArray();
+                    Assert.True(texts.Length > 3, string.Join('\n', output));
+                    Assert.DoesNotContain(texts, l => l.StartsWith("text: cut ", StringComparison.Ordinal));
+                    if (language == "qps-ploc")
+                        Assert.DoesNotContain(texts, l => l.StartsWith("text: plain ", StringComparison.Ordinal));
+                }
+            }
+            finally
+            {
+                if (!shell.HasExited)
+                    shell.Kill();
+                shell.WaitForExit();
+                shell.Dispose();
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     static async Task Begin(DBusConnection connection, string agent, string cookie)
     {
         MessageBuffer message;
@@ -340,10 +509,13 @@ public sealed class AuthTests
         readonly CancellationTokenSource _stop = new();
         readonly List<string> _seen = [];
         readonly string _password;
+        readonly bool _finger;
+        TaskCompletionSource<string>? _reader;
 
-        public HelperStandIn(string path, string password)
+        public HelperStandIn(string path, string password, bool finger = false)
         {
             Path = path;
+            _finger = finger;
             _password = password;
             _listener.Bind(new UnixDomainSocketEndPoint(path));
             _listener.Listen();
@@ -360,6 +532,49 @@ public sealed class AuthTests
                 lock (_seen)
                     return [.. _seen];
             }
+        }
+
+        /// <summary>Connections that wait for a password now.</summary>
+        public int Asking;
+
+        /// <summary>Whether a connection has the reader.</summary>
+        public bool Waits
+        {
+            get
+            {
+                lock (_seen)
+                    return _reader is not null;
+            }
+        }
+
+        /// <summary>At the reader: <c>right</c>, <c>wrong</c>, or <c>timeout</c>.</summary>
+        public void Finger(string what)
+        {
+            TaskCompletionSource<string>? reader;
+            lock (_seen)
+                reader = _reader;
+            Assert.NotNull(reader);
+            reader.TrySetResult(what);
+        }
+
+        /// <summary>pam_fprintd: true when it lets the user in; a taken reader is passed over.</summary>
+        async Task<bool> FingerAsync(NetworkStream stream)
+        {
+            var reader = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_seen)
+            {
+                if (_reader is not null)
+                    return false;
+                _reader = reader;
+            }
+            await stream.WriteAsync("PAM_TEXT_INFO Place your finger on the reader\n"u8.ToArray());
+            var what = await reader.Task;
+            lock (_seen)
+                _reader = null;
+            if (what == "right")
+                return true;
+            await stream.WriteAsync(what == "wrong" ? "PAM_ERROR_MSG Failed to match fingerprint\n"u8.ToArray() : "PAM_TEXT_INFO Verification timed out\n"u8.ToArray());
+            return false;
         }
 
         async Task AcceptAsync()
@@ -385,8 +600,18 @@ public sealed class AuthTests
             using var reader = new StreamReader(stream, Encoding.UTF8);
             var user = await reader.ReadLineAsync();
             var cookie = await reader.ReadLineAsync();
+            if (_finger && await FingerAsync(stream))
+            {
+                await stream.WriteAsync("SUCCESS\n"u8.ToArray());
+                return;
+            }
             await stream.WriteAsync(Encoding.UTF8.GetBytes("PAM_PROMPT_ECHO_OFF Password: \n"));
+            Interlocked.Increment(ref Asking);
             var answer = await reader.ReadLineAsync();
+            Interlocked.Decrement(ref Asking);
+            // The prompt dropped it.
+            if (answer is null)
+                return;
             lock (_seen)
                 _seen.Add($"{user} {cookie} {answer}");
             var reply = answer == _password ? "SUCCESS\n" : "PAM_ERROR_MSG Authentication failure\nFAILURE\n";

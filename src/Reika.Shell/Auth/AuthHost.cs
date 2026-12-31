@@ -4,6 +4,8 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Reika.Shell.Desktop;
@@ -19,11 +21,13 @@ namespace Reika.Shell.Auth;
 /// on the primary one, which holds the keyboard. One request at a time;
 /// the next waits. Three wrong passwords, and the program is told no. A
 /// lock (the card loses the keyboard) cancels the request, as does polkit.
+/// Where polkit's PAM service takes a finger (<see cref="PolkitFinger"/>),
+/// the user's finger answers too, while the prompt waits for the password.
 /// </summary>
 /// <remarks>
 /// Options: <c>--no-polkit</c> starts no agent; <c>--power-bus</c> stands
 /// in for the system bus and <c>--polkit-helper PATH</c> for the helper's
-/// socket (tests).
+/// socket, and <c>--polkit-pam FILE</c> for polkit's PAM service (tests).
 /// </remarks>
 static class AuthHost
 {
@@ -32,6 +36,8 @@ static class AuthHost
     static readonly Queue<AuthRequest> Waiting = new();
     static PolkitAgent? _agent;
     static string _helper = PolkitHelper.DefaultSocket;
+    static string[] _pam = PolkitFinger.Files;
+    static string? _systemBus;
     static Shown? _shown;
 
     /// <summary>The request on screen, and what belongs to it.</summary>
@@ -47,6 +53,11 @@ static class AuthHost
         public string? Message { get; set; }
         /// <summary>A further question from PAM (after the password), waiting for its answer.</summary>
         public TaskCompletionSource<byte[]?>? Asked { get; set; }
+        /// <summary>Granted or refused for good; the prompt only says so for a moment.</summary>
+        public bool Over { get; set; }
+        public PolkitFinger? Finger { get; set; }
+        public FingerUnlock? FingerWait { get; set; }
+        public DispatcherTimer? Second { get; set; }
     }
 
     /// <summary>Whether a request is on screen.</summary>
@@ -57,7 +68,10 @@ static class AuthHost
         if (args.Contains("--no-polkit"))
             return;
         _helper = Program.Option(args, "--polkit-helper") ?? PolkitHelper.DefaultSocket;
-        var address = Program.Option(args, "--power-bus") ?? DBusAddress.System ?? "unix:path=/run/dbus/system_bus_socket";
+        if (Program.Option(args, "--polkit-pam") is { } pam)
+            _pam = [pam];
+        _systemBus = Program.Option(args, "--power-bus");
+        var address = _systemBus ?? DBusAddress.System ?? "unix:path=/run/dbus/system_bus_socket";
         Log.Run(StartAsync(address, logins), "auth");
     }
 
@@ -107,7 +121,15 @@ static class AuthHost
             return;
         }
         var prompt = new AuthPrompt(request, Icon(request.IconName));
-        var windows = new PerOutput<AuthWindow>(o => new AuthWindow(o.Name, o.Name == output ? prompt : null));
+        var windows = new PerOutput<AuthWindow>(o =>
+        {
+            var window = new AuthWindow(o.Name, o.Name == output ? prompt : null);
+            // On any screen, beside the card too: someone is here.
+            void Used(object? sender, RoutedEventArgs e) => _shown?.FingerWait?.Here();
+            window.AddHandler(InputElement.PointerMovedEvent, Used, RoutingStrategies.Tunnel, handledEventsToo: true);
+            window.AddHandler(InputElement.KeyDownEvent, Used, RoutingStrategies.Tunnel, handledEventsToo: true);
+            return window;
+        });
         var shown = new Shown(request, prompt, windows);
         _shown = shown;
         windows.Removed += (_, window) =>
@@ -134,6 +156,34 @@ static class AuthHost
         prompt.Field.Submitted += (_, _) => Submit(shown);
         Update(shown);
         Log.Write($"auth: asking on {output}: {request.ActionId}");
+        StartFinger(shown);
+    }
+
+    /// <summary>Waits for a finger of the user of this login, when they may answer.</summary>
+    static void StartFinger(Shown shown)
+    {
+        if (shown.Request.Identities.FirstOrDefault(i => i.You) is not { } you)
+            return;
+        var setup = PolkitFinger.Setup(_pam);
+        if (setup == PolkitFingerSetup.Unguarded)
+            Log.Write("auth: no finger: polkit-1 has pam_fprintd, but not the pam_exec line that has to follow it (see the README)");
+        if (setup != PolkitFingerSetup.Ready)
+            return;
+        var finger = new PolkitFinger(_helper, shown.Request.Cookie, _systemBus);
+        var wait = new FingerUnlock(finger, you.Login, () => true, TimeProvider.System);
+        (shown.Finger, shown.FingerWait) = (finger, wait);
+        wait.Changed += (_, _) => shown.Prompt.SetFinger(wait.State, wait.Left);
+        wait.Matched += (_, _) => Granted(shown);
+        shown.Second = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => wait.Wake());
+        shown.Second.Start();
+        Log.Run(wait.RunAsync(), "finger");
+    }
+
+    static void StopFinger(Shown shown)
+    {
+        shown.Second?.Stop();
+        shown.FingerWait?.Stop();
+        shown.Finger?.Dispose();
     }
 
     static Control? Icon(string name)
@@ -202,11 +252,16 @@ static class AuthHost
         var reached = false;
         try
         {
-            using var helper = await PolkitHelper.StartAsync(_helper, shown.Prompt.Identity.Login, request.Cookie, cancel);
+            var identity = shown.Prompt.Identity;
+            // One that waited for a finger in vain asks for the password already; it is the user's own.
+            var ready = identity.You && shown.Finger is { } finger ? await finger.TakeAsync(cancel) : null;
+            var asks = ready is not null;
+            using var helper = ready ?? await PolkitHelper.StartAsync(_helper, identity.Login, request.Cookie, cancel);
             reached = true;
             while (true)
             {
-                var line = await helper.ReadAsync(cancel);
+                var line = asks ? new HelperLine(HelperSays.Secret, "") : await helper.ReadAsync(cancel);
+                asks = false;
                 if (line.Kind is HelperSays.Secret or HelperSays.Question)
                 {
                     byte[]? answer = password;
@@ -243,6 +298,12 @@ static class AuthHost
                 else if (line.Kind == HelperSays.Info)
                 {
                     Log.Write($"auth: PAM tells: {line.Text}");
+                    // It waits for something else first, a finger most likely, and may do so for long.
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (_shown == shown && !shown.Over)
+                            shown.Prompt.SetStatus(line.Text.Trim(), AuthTone.Busy, enabled: false, canCancel: true);
+                    });
                 }
                 else
                 {
@@ -270,16 +331,13 @@ static class AuthHost
 
     static async void Answered(Shown shown, HelperSays result, bool reached)
     {
-        if (_shown != shown)
+        if (_shown != shown || shown.Over)
             return;
         shown.Busy = false;
         shown.Asked = null;
         if (result == HelperSays.Success)
         {
-            Log.Write($"auth: {shown.Request.ActionId}: granted");
-            shown.Prompt.SetStatus(Strings.AuthGranted, AuthTone.Busy, enabled: false);
-            await Task.Delay(700);
-            Finish(shown, true, "granted");
+            Granted(shown);
             return;
         }
         if (!reached)
@@ -294,6 +352,8 @@ static class AuthHost
         Log.Write($"auth: {shown.Request.ActionId}: not granted ({shown.Failures} of {Tries})");
         if (shown.Failures >= Tries)
         {
+            shown.Over = true;
+            StopFinger(shown);
             shown.Prompt.SetStatus(Strings.AuthFailed(shown.Request.ProgramName), AuthTone.Error, enabled: false);
             shown.Prompt.Shake();
             await Task.Delay(1600);
@@ -306,6 +366,20 @@ static class AuthHost
         shown.Prompt.Shake();
         Update(shown);
         shown.Prompt.Field.Focus();
+    }
+
+    /// <summary>polkit's helper told polkit yes, for the password or a finger.</summary>
+    static async void Granted(Shown shown)
+    {
+        if (_shown != shown || shown.Over)
+            return;
+        shown.Over = true;
+        StopFinger(shown);
+        shown.Prompt.Field.Clear();
+        Log.Write($"auth: {shown.Request.ActionId}: granted");
+        shown.Prompt.SetStatus(Strings.AuthGranted, AuthTone.Busy, enabled: false);
+        await Task.Delay(700);
+        Finish(shown, true, "granted");
     }
 
     static void CanceledByPolkit(AuthRequest request)
@@ -328,6 +402,7 @@ static class AuthHost
         if (_shown != shown)
             return;
         _shown = null;
+        StopFinger(shown);
         shown.Ending.Cancel();
         shown.Asked?.TrySetResult(null);
         shown.Prompt.Field.Clear();

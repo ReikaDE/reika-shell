@@ -34,6 +34,7 @@ sealed class AuthPrompt : ChamferBorder
     readonly AuthRequest _request;
     readonly ComboBox? _identity;
     readonly TextBlock _status = new() { Name = "AuthStatus", FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, MinHeight = 16 };
+    readonly FingerLine _finger = new(380) { Name = "AuthFinger" };
     readonly Grid _details = new() { Name = "AuthDetailsTable", ColumnDefinitions = new ColumnDefinitions("88,*"), IsVisible = false };
     readonly Border _detailsFrame;
     readonly Button _detailsButton;
@@ -132,6 +133,7 @@ sealed class AuthPrompt : ChamferBorder
 
         body.Children.Add(Field);
         body.Children.Add(_status);
+        body.Children.Add(_finger);
 
         _detailsFrame = new Border { Padding = new Thickness(12), BorderThickness = new Thickness(1), Child = _details, IsVisible = false }
             .Res(Border.BackgroundProperty, Ui.Brush("surface-200")).Res(Border.BorderBrushProperty, Ui.Brush("line"));
@@ -189,8 +191,11 @@ sealed class AuthPrompt : ChamferBorder
     /// <summary>Another account was chosen.</summary>
     public event EventHandler? IdentityChanged;
 
-    /// <summary>The status line, and whether the card takes input.</summary>
-    public void SetStatus(string text, AuthTone tone, bool enabled)
+    /// <summary>The line of the fingerprint reader, below the password's own.</summary>
+    public void SetFinger(FingerState state, int left) => _finger.Show(state, left);
+
+    /// <summary>The status line, and whether the card takes input; Cancel may work when the rest does not.</summary>
+    public void SetStatus(string text, AuthTone tone, bool enabled, bool canCancel = false)
     {
         _status.Text = text;
         _status.Res(TextBlock.ForegroundProperty, Ui.Brush(tone switch
@@ -205,7 +210,7 @@ sealed class AuthPrompt : ChamferBorder
         Field.IsEnabled = enabled;
         if (_identity is not null)
             _identity.IsEnabled = enabled;
-        _cancel.IsEnabled = enabled;
+        _cancel.IsEnabled = enabled || canCancel;
         UpdateButtons();
     }
 
