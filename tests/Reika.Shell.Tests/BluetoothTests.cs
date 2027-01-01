@@ -40,6 +40,10 @@ public sealed class BluetoothTests
     // bell, which moves with the clock's width.
     static int Button(string language) => language switch { "ja-JP" => 1138, "qps-ploc" => 1106, _ => 1144 };
 
+    /// <summary>The panel has this item in its place; where that is depends on how long today's date is.</summary>
+    static bool Placed(string line, string item) => line.Contains("layout: ", StringComparison.Ordinal)
+        && line.Contains($" {item} ", StringComparison.Ordinal) && !line.Contains($" {item} 0,", StringComparison.Ordinal);
+
     static string Keys(string key, int times = 1) => string.Concat(Enumerable.Repeat($"key {key}\nwait 60\n", times));
 
     static string OpenIt(string language) => $"""
@@ -210,11 +214,11 @@ public sealed class BluetoothTests
     public async Task TheIconComesAndGoesWithBlueZ()
     {
         await using var run = await Run.StartAsync("absent", "en-US", "wait 60000", present: false);
-        await run.UntilAsync(l => l.Contains("layout: ", StringComparison.Ordinal) && l.Contains("Bell 1174", StringComparison.Ordinal));
+        await run.UntilAsync(l => Placed(l, "Bell"));
         await Task.Delay(1000, Token);
         Assert.DoesNotContain(run.Said(), l => l.Contains("Bluetooth ", StringComparison.Ordinal) && l.Contains("layout: ", StringComparison.Ordinal));
         await run.AppearAsync();
-        await run.UntilAsync(l => l.Contains("layout: ", StringComparison.Ordinal) && l.Contains("Bluetooth 1144", StringComparison.Ordinal));
+        await run.UntilAsync(l => Placed(l, "Bluetooth"));
     }
 
     [Theory]
