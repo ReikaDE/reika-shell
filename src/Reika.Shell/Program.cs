@@ -42,7 +42,7 @@ public static class Program
         if (Option(args, "--theme") is { } theme)
             Appearance.Override(theme);
         Options = args;
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+        return BuildAvaloniaApp().RunReika(args, ShutdownMode.OnExplicitShutdown);
     }
 
     /// <summary>The command line.</summary>

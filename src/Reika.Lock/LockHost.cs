@@ -11,6 +11,7 @@ using Reika.Services.Power;
 using Reika.Services.Time;
 using Reika.Shell.Settings;
 using Reika.Shell.Surfaces;
+using Reika.UI;
 using Tmds.DBus.Protocol;
 
 namespace Reika.Lock;
@@ -88,7 +89,7 @@ static class LockHost
             if (Volatile.Read(ref _confirmed))
                 return;
             Log.Write($"lock: not confirmed in {Confirmation.TotalSeconds:0} s (refused, or the compositor is stuck); ending");
-            Environment.Exit(1);
+            ProcessEnd.Now(1);
         }, null, Confirmation, Timeout.InfiniteTimeSpan);
         _lock = await ShellLock.LockAsync(output => View(output.Name));
         _lock.Locked += (_, _) =>
@@ -536,7 +537,7 @@ static class LockHost
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown(code);
         else
-            Environment.Exit(code);
+            ProcessEnd.Now(code);
     }
 }
 
